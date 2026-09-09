@@ -4,3 +4,9 @@
 *.backup
 /nsp-frontend/node_modules/*
 /nsp-server/node_modules/*
+
+# Local configuration. config.nsp exists to hold AWS access keys, and this is a
+# public repository - tracking it means one ordinary commit stands between
+# filling it in and publishing the credentials. The template is tracked as
+# config.nsp.example instead; copy it and edit the copy.
+config.nsp
