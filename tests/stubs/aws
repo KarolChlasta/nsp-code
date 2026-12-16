@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Test stub for the AWS CLI. Supports only "aws s3 cp SOURCE DESTINATION" and
+# maps s3://BUCKET/KEY to the file $NSP_TEST_S3/BUCKET/KEY.
+if [[ $# -ne 4 || $1 != s3 || $2 != cp ]]; then
+    echo "aws stub: unsupported call: $*" >&2
+    exit 2
+fi
+to_path() {
+    if [[ $1 == s3://* ]]; then
+        printf '%s/%s\n' "$NSP_TEST_S3" "${1#s3://}"
+    else
+        printf '%s\n' "$1"
+    fi
+}
+source=$(to_path "$3")
+destination=$(to_path "$4")
+if [[ ! -f $source ]]; then
+    echo "download failed: $3 does not exist" >&2
+    exit 1
+fi
+if [[ -d $destination ]]; then
+    destination="$destination/${source##*/}"
+fi
+mkdir -p "$(dirname "$destination")"
+cp "$source" "$destination"
