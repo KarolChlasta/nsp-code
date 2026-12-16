@@ -1,92 +1,80 @@
-#!/bin/bash
-# script that execute experiments symulations from the file expFiletoRun
-# script generate history of executed experiments
-export PATH=$PATH:/usr/local/nsp-server/src/sh/
+#!/usr/bin/env bash
+# runSimLocally.sh: run the simulations in the local queue, one at a time.
+#
+# The queue, localSimulationQueue.nsp in the working directory, holds one
+# runSim.sh command per line. Each line is taken off the queue, recorded in the
+# history, parsed and validated by nspQueue.sh, and runSim.sh is started with the
+# validated arguments. No line is ever passed to a shell. A rejected line is
+# recorded, with its line number and the reason, in the rejections file.
 
-writeDebug.sh `basename "$0 started."`
-writeOutput.sh "Reading Local experiments queue"
-# Set default values for parameters
-expFiletoRun='localSimulationQueue.nsp'
-expFiletoRunTmp='experimentsToRun.tmp'
-expHistFile='historyOfExperiments.txt'
-startCmd="'"
-endCmd="'"
-help1="Sample of the file $expFiletoRun with simulation commands"
-help2="runSim.sh --simulator genesis --modelName RetNet40 --simSuffix Docker-test --simDesc RetNet40 --simTimeStepInSec 0.00005 --simTime 1 --columnDepth 3 --synapticProbability 0.1 --retX 5 --retY 8 --parallelMode 0 --numNodes 1 --modelInput 0"
-help3="runSim.sh --simulator pgenesis --modelName 2neurons --simSuffix Docker-small-test  --simDesc 2neurons --simTimeStepInSec 0.00005 --simTime 1 --columnDepth 3 --synapticProbability 0.1 --retX 5 --retY 8 --parallelMode 1 --numNodes 3 --modelInput A"
+NSP_SH_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+export PATH="$PATH:$NSP_SH_DIR"
+# shellcheck source=nspQueue.sh
+source "$NSP_SH_DIR/nspQueue.sh"
 
-# Process command line arguments
-while [[ $# -gt 0 ]]
-do
-key="$1"
+queueFile='localSimulationQueue.nsp'
+historyFile='historyOfExperiments.txt'
+rejectedFile='rejectedExperiments.txt'
+pause=${NSP_QUEUE_PAUSE:-5}
 
-case $key in
-    -h|--help)
-    echo "Usage: ./runSimLocally.sh [-c CONTAINER_NAME]"
-    echo "Run experiments from the file."
-    echo " -c, --container CONTAINER_NAME: name of the container on wich to start unit test (default latest container)"
-    echo " -h, --help: show this help message"
+usage() {
+    echo "Usage: runSimLocally.sh"
+    echo "Run the simulations listed in $queueFile, one per line, in order."
+    echo "Lines that fail validation are recorded in $rejectedFile and skipped."
     echo ""
-    echo $help1
-    echo $help2
-    echo $help3
-    exit 0
-    ;;
-    *)    # unknown option
-    shift # past argument
-    ;;
-esac
-done
-
-function runNextExperiment {
-# script check if symulator is working
-# if not execute next simulation from the list of planned simulations stored in file $expFiletoRun
-# script generate history of executed experiments in file
-
-if [ $(ps -fe| grep -v grep | grep -v defunct | grep runSim.sh | wc -l) -gt 0 ]
-then
-        writeOutput.sh `date` 'simulator is already working.'
-else
-        futureExpCnt=$(expr $(cat $expFiletoRun | wc -l) - 1)
-        echo $futureExpCnt
-        if [ $futureExpCnt -gt 0 ]
-        then
-          cat  $expFiletoRun | tail -n $futureExpCnt > $expFiletoRunTmp
-        else
-          > $expFiletoRunTmp
-        fi
-          nextExp=$(cat $expFiletoRun | head -n 1)
-          echo $nextExp >> $expHistFile
-          writeOutput.sh 'Next simulation to run.'
-          echo '/usr/local/nsp-server/src/sh/'$nextExp > localSimulation.sh
-          chmod 755 localSimulation.sh
-          ./localSimulation.sh
-          writeOutput.sh 'Future experiments.'
-          cp $expFiletoRunTmp  $expFiletoRun
-
-fi
+    echo "Sample lines:"
+    echo "runSim.sh --simulator genesis --modelName RetNet40 --simSuffix Docker-test --simDesc RetNet40 --simTimeStepInSec 0.00005 --simTime 1 --columnDepth 3 --synapticProbability 0.1 --retX 5 --retY 8 --parallelMode 0 --numNodes 1 --modelInput 0"
+    echo "runSim.sh --simulator pgenesis --modelName 2neurons --simSuffix Docker-small-test --simDesc 2neurons --simTimeStepInSec 0.00005 --simTime 1 --parallelMode 1 --numNodes 3"
 }
 
-touch $expFiletoRun
+simulation_running() {
+    ps -fe | grep -v grep | grep -v defunct | grep -q 'runSim\.sh'
+}
 
-expCnt=$(cat $expFiletoRun | wc -l)
-echo $expCnt
-if [ ! $expCnt -gt 0 ]
-then
-  writeOutput.sh "Empty local Experiments queue."
-  ls -ltr $expFiletoRun
-  echo "Add simulation's tasks to the file ${expFiletoRun}."
-  echo " "
-  echo $help1
-  echo $help2
-  echo $help3
+case ${1:-} in
+    -h | --help)
+        usage
+        exit 0
+        ;;
+esac
+
+writeDebug.sh "runSimLocally.sh started."
+writeOutput.sh "Reading the local simulation queue."
+touch "$queueFile"
+if [[ ! -s $queueFile ]]; then
+    writeOutput.sh "The local simulation queue is empty."
+    usage
 fi
 
-while [ $(cat $expFiletoRun | wc -l) -gt 0 ]
-do
-    runNextExperiment
-    writeOutput.sh "Sleep for 5s. Press CTR-C to finish."
-    sleep 5
-    cat $expFiletoRun
+lineNo=0
+while [[ -s $queueFile ]]; do
+    if simulation_running; then
+        writeOutput.sh "$(date) A simulation is already running."
+    else
+        nextExp=
+        IFS= read -r nextExp < "$queueFile" || true
+        nextExp=${nextExp%$'\r'}
+        tail -n +2 "$queueFile" > "$queueFile.tmp"
+        mv "$queueFile.tmp" "$queueFile"
+        lineNo=$(( lineNo + 1 ))
+        printf '%s\n' "$nextExp" >> "$historyFile"
+
+        status=0
+        nsp_queue_parse_line "$nextExp" || status=$?
+        case $status in
+            0)
+                writeOutput.sh "Next simulation to run."
+                runSim.sh "${NSP_QUEUE_ARGS[@]}"
+                ;;
+            1)
+                printf 'line %d: %s: %s\n' "$lineNo" "$NSP_QUEUE_ERROR" "$nextExp" >> "$rejectedFile"
+                writeOutput.sh "Line $lineNo rejected: $NSP_QUEUE_ERROR"
+                ;;
+        esac
+    fi
+    if [[ -s $queueFile ]]; then
+        writeOutput.sh "Sleep for ${pause}s. Press Ctrl-C to finish."
+        sleep "$pause"
+    fi
 done
-writeDebug.sh `basename "$0 finished."`
+writeDebug.sh "runSimLocally.sh finished."
