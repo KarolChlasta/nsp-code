@@ -1,0 +1,7 @@
+# Shell scripts, bats tests and Dockerfiles run on Linux and need Unix line
+# endings in every checkout, including one made on Windows.
+*.sh        text eol=lf
+*.bash      text eol=lf
+*.bats      text eol=lf
+Dockerfile  text eol=lf
+tests/stubs/* text eol=lf
