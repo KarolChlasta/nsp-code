@@ -1,5 +1,5 @@
 param(
-   [string] $tag = 'prod',
+   [string] $tag = '1.0.1',
    [switch] $u,
    [string] $envFile = '../../config.nsp',
    [switch] $help
@@ -9,7 +9,7 @@ $containerName='nsp_genesis'
 if ($help) {
    Write-Output "Usage: ./startNspContainer.sp1 [-tag TAG] [-u]"
    Write-Output "Create new container from the image based on tag."
-   Write-Output " -tag TAG: tag of an image to run (prod, test or dev, default: prod)"
+   Write-Output " -tag TAG: tag of an image to run (default: 1.0.1)"
    Write-Output " -u : option to generate unique container name"
    Write-Output " -envFile : environment file"
    Write-Output " -help: show this help message"

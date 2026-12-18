@@ -1,0 +1,9 @@
+# NSP 1.0.1: the image cited in the paper, karolchlasta/genesis-sim:prod, with
+# the scripts of this release. GENESIS, PGENESIS and the rest of the image are
+# unchanged, so simulations give the same results as with NSP 1.0.
+#
+# Build from the root of nsp-code:
+#   docker build -f nsp-server/Dockerfile.1.0.1 -t karolchlasta/genesis-sim:1.0.1 nsp-server
+FROM karolchlasta/genesis-sim:prod@sha256:7e785cc0cd21171f83bc30811fafc11f91950a9f1bf5c938423d46878204108c
+COPY start.sh /usr/local/nsp-server/start.sh
+COPY src/sh/ /usr/local/nsp-server/src/sh/

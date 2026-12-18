@@ -220,11 +220,11 @@ By default NSP uses cybernetic models downloaded from the NSP's central storage 
 
 - In case of implementing changes to the NSP itself, build your new Docker image from nsp-code:
 ```
-./buildNspImage.sh --tag prod --branch main
+./buildNspImage.sh --tag dev --branch main
 ```
 - Push your updated NSP Docker image into the repository:
 ```
-./pushNspImage.sh --tag prod 
+./pushNspImage.sh --tag dev 
 ```
 - Perform NSP your unit/regression testing:
 ```

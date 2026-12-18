@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # Set default values for parameters
-tag=prod
+tag=dev
 branch=main
 logName="docker_build$$.log"
 logFolder='docker_builds_logs'
@@ -27,7 +27,7 @@ case $key in
     -h|--help)
     echo "Usage: ./"`basename $0`" [-t tag] [-b BRANCH]"
     echo "Build docker image from the code."
-    echo " -t tag: tag for the image (prod, test or dev, default: prod)"
+    echo " -t tag: tag for the image (default: dev)"
     echo " -b branch: branch to use (main, test or devevelop, default: main)"
     echo " -h: show this help message"
     exit 0
