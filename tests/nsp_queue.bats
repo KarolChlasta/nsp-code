@@ -193,3 +193,28 @@ rejected_with() {
     parse "$BASE_LINE --modelInput A;B"
     rejected_with "--modelInput may contain only"
 }
+
+@test "keeps the value of each option given, by name" {
+    parse "$GENESIS_LINE"
+    [ "$rc" -eq 0 ]
+    [ "${#NSP_QUEUE_VALUES[@]}" -eq 13 ]
+    [ "${NSP_QUEUE_VALUES[modelName]}" = RetNet40 ]
+    [ "${NSP_QUEUE_VALUES[simTimeStepInSec]}" = 0.00005 ]
+    [ "${NSP_QUEUE_VALUES[modelInput]}" = 0 ]
+    parse "$PGENESIS_LINE"
+    [ "${#NSP_QUEUE_VALUES[@]}" -eq 8 ]
+    [ -z "${NSP_QUEUE_VALUES[retX]+set}" ]
+}
+
+@test "validates runSim.sh arguments given as an array by the same rules" {
+    nsp_queue_parse_args --simulator genesis --modelName RetNet40 --simDesc first-run
+    [ "${NSP_QUEUE_VALUES[simDesc]}" = first-run ]
+    [ "${NSP_QUEUE_ARGS[*]}" = "--simulator genesis --modelName RetNet40 --simDesc first-run" ]
+    rc=0
+    nsp_queue_parse_args --simulator genesis --modelName RetNet40 --simDesc "two words" || rc=$?
+    rejected_with "--simDesc may contain only"
+    [ "${#NSP_QUEUE_VALUES[@]}" -eq 0 ]
+    rc=0
+    nsp_queue_parse_args --simulator genesis || rc=$?
+    rejected_with "required option --modelName is missing"
+}

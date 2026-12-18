@@ -13,6 +13,9 @@
 # one of the thirteen runSim.sh options, given at most once and followed by a
 # value that passes the rule for that option. --simulator and --modelName are
 # required.
+#
+# runSim.sh validates its own arguments with nsp_queue_parse_args, so a queue
+# line and a direct call follow the same rules.
 
 NSP_QUEUE_MAX_COLUMN_DEPTH=1000
 NSP_QUEUE_MAX_RETINA=1024
@@ -28,18 +31,18 @@ _NSP_QUEUE_RE_INTEGER='^[123456789][0123456789]{0,8}$'
 # nsp_queue_parse_line LINE
 #
 # Returns 0 when LINE is valid and sets the array NSP_QUEUE_ARGS to the words
-# to pass to runSim.sh, in the order given. Returns 1 when LINE is rejected and
-# sets NSP_QUEUE_ERROR to the reason. Returns 2 when LINE is empty or a comment.
-# When NSP_KNOWN_MODELS holds a space-separated list of model names, the value
-# of --modelName must be one of them.
+# to pass to runSim.sh, in the order given, and the associative array
+# NSP_QUEUE_VALUES to the value of each option given. Returns 1 when LINE is
+# rejected and sets NSP_QUEUE_ERROR to the reason. Returns 2 when LINE is empty
+# or a comment. When NSP_KNOWN_MODELS holds a space-separated list of model
+# names, the value of --modelName must be one of them.
 nsp_queue_parse_line() {
     local line=$1
     local IFS=$' \t'
     local -a words
-    local -A seen=()
-    local i name value required
 
     NSP_QUEUE_ARGS=()
+    declare -gA NSP_QUEUE_VALUES=()
     NSP_QUEUE_ERROR=
 
     line=${line//$'\r'/}
@@ -56,8 +59,24 @@ nsp_queue_parse_line() {
         _nsp_queue_reject "a queue line must start with runSim.sh"
         return 1
     fi
+    nsp_queue_parse_args "${words[@]:1}"
+}
 
-    for (( i = 1; i < ${#words[@]}; i += 2 )); do
+# nsp_queue_parse_args [--option value ...]
+#
+# Validates the arguments of runSim.sh by the same rules as a queue line.
+# Returns 0 and sets NSP_QUEUE_ARGS and NSP_QUEUE_VALUES, or returns 1 and sets
+# NSP_QUEUE_ERROR. A value that contains a space is rejected like any other
+# character outside the rule for its option.
+nsp_queue_parse_args() {
+    local -a words=("$@")
+    local i name value required
+
+    NSP_QUEUE_ARGS=()
+    declare -gA NSP_QUEUE_VALUES=()
+    NSP_QUEUE_ERROR=
+
+    for (( i = 0; i < ${#words[@]}; i += 2 )); do
         if [[ ${words[i]} != --* ]]; then
             _nsp_queue_reject "expected an option, found '${words[i]}'"
             return 1
@@ -67,7 +86,7 @@ nsp_queue_parse_line() {
             _nsp_queue_reject "unknown option --$name"
             return 1
         fi
-        if [[ -n ${seen[$name]:-} ]]; then
+        if [[ -n ${NSP_QUEUE_VALUES[$name]+set} ]]; then
             _nsp_queue_reject "option --$name is given more than once"
             return 1
         fi
@@ -79,12 +98,12 @@ nsp_queue_parse_line() {
         if ! _nsp_queue_check_value "$name" "$value"; then
             return 1
         fi
-        seen[$name]=1
+        NSP_QUEUE_VALUES[$name]=$value
         NSP_QUEUE_ARGS+=("--$name" "$value")
     done
 
     for required in simulator modelName; do
-        if [[ -z ${seen[$required]:-} ]]; then
+        if [[ -z ${NSP_QUEUE_VALUES[$required]+set} ]]; then
             _nsp_queue_reject "required option --$required is missing"
             return 1
         fi
@@ -95,6 +114,7 @@ nsp_queue_parse_line() {
 _nsp_queue_reject() {
     NSP_QUEUE_ERROR=$1
     NSP_QUEUE_ARGS=()
+    NSP_QUEUE_VALUES=()
 }
 
 _nsp_queue_is_option() {
