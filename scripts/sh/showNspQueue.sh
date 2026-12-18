@@ -51,7 +51,9 @@ if [[ "$local" -eq 1 ]]; then
    echo "Container: $container"
    docker cp  ${container}:/usr/local/nsp-server/localSimulationQueue.nsp $tmpFile
 else
-   aws s3  cp  s3://nsp-project/requests/remoteSimulationQueue.nsp $tmpFile
+   nsp_s3_bucket=$(sed -n 's/^nsp_s3_bucket=//p' "$(dirname "$0")/../../config.nsp" | tr -d '\r')
+   : "${nsp_s3_bucket:?nsp_s3_bucket is not set in config.nsp}"
+   aws s3  cp  s3://${nsp_s3_bucket}/requests/remoteSimulationQueue.nsp $tmpFile
 fi
 # if file exists
 if test -f "$tmpFile"; then

@@ -1,5 +1,8 @@
 
 #!/bin/bash
+# The S3 bucket of NSP, set as nsp_s3_bucket in config.nsp.
+nsp_s3_bucket=$(sed -n 's/^nsp_s3_bucket=//p' "$(dirname "$0")/../../config.nsp" | tr -d '\r')
+: "${nsp_s3_bucket:?nsp_s3_bucket is not set in config.nsp}"
 # download files from simulation from s3
 
  filePath='../../nsp-queues/remoteNspQueue.nsp'
@@ -30,6 +33,6 @@ esac
 done
 
 # run experiments from file
-  aws s3 cp $filePath  s3://nsp-project/requests/remoteSimulationQueue.nsp
+  aws s3 cp $filePath  s3://${nsp_s3_bucket}/requests/remoteSimulationQueue.nsp
   
 

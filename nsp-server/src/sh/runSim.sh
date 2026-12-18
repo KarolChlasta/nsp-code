@@ -1,4 +1,6 @@
 #!/bin/bash
+# The S3 bucket of NSP, set as nsp_s3_bucket in config.nsp.
+: "${nsp_s3_bucket:?nsp_s3_bucket is not set in config.nsp}"
 NSP_HOME="/usr/local/nsp-server"
 export PATH=$PATH:/usr/local/genesis-2.4/genesis:/usr/local/genesis-2.4/pgenesis/bin:${NSP_HOME}/src/sh;
 writeDebug.sh `basename "$0 started."`
@@ -360,10 +362,10 @@ cat "$modelName.g.org" | sed '1,$s/\$modelName\$/'$modelName'/g'| sed '1,$s/\$si
 
 ls -ltr
 writeOutput.sh 'Upload model to experiment in s3.'
-for f in `ls -1`; do aws s3 cp ${f} s3://nsp-project/experiments/${experimentS3FolderName}/model/${f}; done
+for f in `ls -1`; do aws s3 cp ${f} s3://${nsp_s3_bucket}/experiments/${experimentS3FolderName}/model/${f}; done
 
 writeOutput.sh 'Download model files .g and .p.'
-for f in `aws s3 ls s3://nsp-project/experiments/${experimentS3FolderName}/model --recursive| awk '{print $4}'| grep -E "*.g|*.p"`; do aws s3 cp s3://nsp-project/${f} .; done
+for f in `aws s3 ls s3://${nsp_s3_bucket}/experiments/${experimentS3FolderName}/model --recursive| awk '{print $4}'| grep -E "*.g|*.p"`; do aws s3 cp s3://${nsp_s3_bucket}/${f} .; done
 
 pwd
 writeOutput.sh 'Downloaded files from s3.'
@@ -399,16 +401,16 @@ echo 'End Time: '$endDate >> simulationInfo.out
 calculatePeriod.sh --start-date "$startDate" --end-date "$endDate" >> simulationInfo.out
 writeOutput.sh "Waiting 60s for .out files."
 sleep 60
-for f in `ls -1 | grep -E ".out|.sts|.err"`; do aws s3 cp $f s3://nsp-project/experiments/$experimentS3FolderName/results/$f; done
+for f in `ls -1 | grep -E ".out|.sts|.err"`; do aws s3 cp $f s3://${nsp_s3_bucket}/experiments/$experimentS3FolderName/results/$f; done
 writeOutput.sh "Waiting 60s for .dat files."
 sleep 60
-for f in `ls -1 | grep -E ".dat"`; do aws s3 cp $f s3://nsp-project/experiments/$experimentS3FolderName/results/$f; done
+for f in `ls -1 | grep -E ".dat"`; do aws s3 cp $f s3://${nsp_s3_bucket}/experiments/$experimentS3FolderName/results/$f; done
 
-writeOutput.sh "Results uploaded into s3://nsp-project/experiments/$experimentS3FolderName/results/"
+writeOutput.sh "Results uploaded into s3://${nsp_s3_bucket}/experiments/$experimentS3FolderName/results/"
 
 writeOutput.sh "Save global statistics."
 saveStat.sh "${NSP_HOME}/globalStatistics.sts" "${NSP_HOME}/${expFolderName}/${modelName}.out" " $experimentS3FolderName $simSuffix $simDesc $simTimeStepInSec $simTime $columnDepth $synapticProbability $retX $retY $parallelMode $numNodes $modelInput"
 writeDebug.sh `basename "$0 finished."`
 writeOutput.sh "Experiment finished and is accessible via uri:"
 # uri will be used by other script downloadSim. do not touch
-echo "s3://nsp-project/experiments/${experimentS3FolderName}"
+echo "s3://${nsp_s3_bucket}/experiments/${experimentS3FolderName}"

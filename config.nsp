@@ -1,6 +1,7 @@
 nsp_aws_access_key_id=XXXXXXXXX
 nsp_aws_secret_access_key=YYYYYYYYY
 nsp_region=eu-west-1
+nsp_s3_bucket=
 nsp_debug=0
 nsp_scientist_name=unknown
 nsp_scientist_surname=unknown

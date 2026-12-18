@@ -1,4 +1,6 @@
 #!/bin/bash
+# The S3 bucket of NSP, set as nsp_s3_bucket in config.nsp.
+: "${nsp_s3_bucket:?nsp_s3_bucket is not set in config.nsp}"
 # script check if symulator is working
 # if not execute next simulation from the list of planned simulations stored in file $EXP_LIST_TO_RUN
 # script generate history of executed experiments in file 
@@ -14,7 +16,7 @@ then
         writeOutput.sh `date` 'simulation engine is already running.'
 else
         writeOutput.sh 'Get simulation from remote simulation queue.'     
-        aws s3 cp s3://nsp-project/requests/${EXP_LIST_TO_RUN} .
+        aws s3 cp s3://${nsp_s3_bucket}/requests/${EXP_LIST_TO_RUN} .
         fs=`du -b $EXP_LIST_TO_RUN | awk '{print $1}'`
         if [ $fs -eq 0 ]
         then
@@ -29,13 +31,13 @@ else
             touch $EXP_TMP
           fi
           writeOutput.sh 'Update list of experiments in s3.'
-          aws s3 cp ${EXP_TMP} s3://nsp-project/requests/${EXP_LIST_TO_RUN};
+          aws s3 cp ${EXP_TMP} s3://${nsp_s3_bucket}/requests/${EXP_LIST_TO_RUN};
 
           nextExp=$(cat ${EXP_LIST_TO_RUN} | head -n 1)
           # update the history
-          aws s3 cp s3://nsp-project/requests/$EXP_HIST $EXP_HIST
+          aws s3 cp s3://${nsp_s3_bucket}/requests/$EXP_HIST $EXP_HIST
           echo `hostname` "$nextExp" >> $EXP_HIST
-          aws s3 cp $EXP_HIST s3://nsp-project/requests/$EXP_HIST
+          aws s3 cp $EXP_HIST s3://${nsp_s3_bucket}/requests/$EXP_HIST
         
           writeOutput.sh 'Next simulation to run.'
           echo "$nextExp" 

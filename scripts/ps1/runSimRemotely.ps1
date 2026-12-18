@@ -16,7 +16,10 @@ Write-Output "filePath: $filePath"
 
 
 # run experiments from file
-  aws s3 cp $filePath  s3://nsp-project/requests/remoteSimulationQueue.nsp
+# The S3 bucket of NSP, set as nsp_s3_bucket in config.nsp.
+$nspBucket = ((Get-Content (Join-Path $PSScriptRoot '../../config.nsp')) -match '^nsp_s3_bucket=' | Select-Object -First 1) -replace '^nsp_s3_bucket=', ''
+if (-not $nspBucket) { Write-Output 'nsp_s3_bucket is not set in config.nsp'; exit 1 }
+  aws s3 cp $filePath "s3://$nspBucket/requests/remoteSimulationQueue.nsp"
   
 
 

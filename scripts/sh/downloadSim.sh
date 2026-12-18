@@ -19,7 +19,7 @@ case $key in
     -h|--help)
     echo "Usage: ./downloadSim.sh [ -u URI]"
     echo "Download simulation from S3."
-    echo " -u, --uri: uri path to s3 simulation name like s3://nsp-project/experiments/2022-11-29-003729_RetNet40_5x8_75_0_1_AWS-Docker/ "
+    echo " -u, --uri: uri path to s3 simulation name like s3://your-bucket/experiments/2022-11-29-003729_RetNet40_5x8_75_0_1_AWS-Docker/ "
     echo " -h, --help: show this help message"
     exit 0
     ;;
