@@ -1,29 +1,32 @@
-
- param(
-   [string] $container = (docker ps -l -q --filter name=nsp_genesis),
+# runSampleSim.ps1: run the three sample simulations and show where their results are.
+param(
+   [string] $container = '',
+   [string] $data = '',
    [switch] $help
 )
+. "$PSScriptRoot\nspHost.ps1"
 
 if ($help) {
-   Write-Output "Usage: ./runSampleSim.ps1 [-c CONTAINER_NAME]"
-   Write-Output "Run Sample Experiments on latest running NSP container"
-   Write-Output " -c, -container CONTAINER_NAME: specifies the name or ID of the container to be acted upon"
-   Write-Output " -h, -help: show this help message."
-   break
+   Write-Output "Usage: ./runSampleSim.ps1 [-container CONTAINER] [-data DATA_DIR]"
+   Write-Output "Run the three sample RetNet40 simulations in an NSP container, one after another,"
+   Write-Output "and show where their results are (in s3 mode, after copying them from S3)."
+   Write-Output " -container CONTAINER: name or id of the container (default: the newest running NSP container)"
+   Write-Output " -data DIR: the data folder of the container (default: nsp-data in the repository root)"
+   Write-Output " -help: show this help message"
+   exit 0
 }
-
-# Use parameters in script
-Write-Output "Container: $container"
-
- docker exec $container bash -c '  /usr/local/nsp-server/src/sh/runSim.sh --simulator genesis --modelName RetNet40 --simSuffix Docker-sample  --simDesc RetNet40 --simTimeStepInSec 0.00005 --simTime 1 --columnDepth 25 --synapticProbability 0.1 --retX 5 --retY 8 --parallelMode 0 --numNodes 1 --modelInput 0 ' | Tee-Object sampleExp1.log
-
- docker exec $container bash -c '  /usr/local/nsp-server/src/sh/runSim.sh --simulator genesis --modelName RetNet40 --simSuffix Docker-sample  --simDesc RetNet40 --simTimeStepInSec 0.00005 --simTime 1 --columnDepth 25 --synapticProbability 0.1 --retX 5 --retY 8 --parallelMode 0 --numNodes 1 --modelInput A ' | Tee-Object sampleExp2.log
- 
- docker exec $container bash -c '  /usr/local/nsp-server/src/sh/runSim.sh --simulator genesis --modelName RetNet40 --simSuffix Docker-sample  --simDesc RetNet40 --simTimeStepInSec 0.00005 --simTime 1 --columnDepth 25 --synapticProbability 0.1 --retX 5 --retY 8 --parallelMode 0 --numNodes 1 --modelInput 1 ' | Tee-Object sampleExp3.log
- 
-$s3uri = Get-Content sampleExp1.log -Tail 1
-.\downloadSim.ps1 -uri $s3uri
-$s3uri = Get-Content sampleExp2.log -Tail 1
-.\downloadSim.ps1 -uri $s3uri
-$s3uri = Get-Content sampleExp3.log -Tail 1
-.\downloadSim.ps1 -uri $s3uri
+if (-not $data) { $data = $NspDefaultDataDir }
+Read-NspConfig
+$container = Get-NspContainer $container
+$n = 0
+foreach ($pattern in '0', 'A', '1') {
+   $n += 1
+   $output = docker exec -w /nsp/work $container runSim.sh --simulator genesis --modelName RetNet40 `
+      --simSuffix "Docker-sample-$n" --simDesc RetNet40 --simTimeStepInSec 0.00005 --simTime 1 `
+      --columnDepth 25 --synapticProbability 0.1 --retX 5 --retY 8 --parallelMode 0 `
+      --numNodes 1 --modelInput $pattern
+   $output | Write-Output
+   $experiment = $output | Select-Object -Last 1
+   & "$PSScriptRoot\downloadSim.ps1" -container $container -data $data -uri $experiment
+   Assert-NspExit
+}

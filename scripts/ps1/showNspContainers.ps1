@@ -1,24 +1,15 @@
-
-#!/bin/bash
-# Show running and stopped NSP containers
+# showNspContainers.ps1: list the NSP containers.
 param(
-   [switch] $all,
    [switch] $help
 )
-# Process command line arguments
+. "$PSScriptRoot\nspHost.ps1"
+
 if ($help) {
-Write-Output "Usage: ./showNspContainers.sp1 [-a] [-help]"
-Write-Output "Show running and stopped NSP containers."
-Write-Output " -a, -all : show all containers running and stopped."
-Write-Output " -h, -help: show this help message."
+   Write-Output "Usage: ./showNspContainers.ps1"
+   Write-Output "List the running and the stopped NSP containers."
+   exit 0
 }
-else {
-# Use parameters in script
-if($a){
-    Write-Output "All NSP containers:"
-    docker ps -a --filter name=nsp_genesis 
-}else{
-Write-Output "Running NSP containers:"
-docker ps --filter name=nsp_genesis
-}
-}
+Write-Output "Running containers:"
+docker ps --filter "name=$NspContainerBase"
+Write-Output "Stopped containers:"
+docker ps --filter "name=$NspContainerBase" --filter status=exited

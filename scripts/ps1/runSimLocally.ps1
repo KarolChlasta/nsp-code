@@ -1,27 +1,25 @@
+# runSimLocally.ps1: run a queue file of simulations in an NSP container.
 param(
-   [string] $container = (docker ps -l -q --filter name=nsp_genesis),
-   [string] $filePath = '../../nsp-queues/localNspQueue.nsp',
+   [string] $container = '',
+   [string] $filePath = '',
    [switch] $help
 )
+. "$PSScriptRoot\nspHost.ps1"
 
 if ($help) {
-   Write-Output "Usage: ./runSimLocally.ps1 [-c CONTAINER_NAME] [-f FILE_PATH]"
-   Write-Output "run experiments from local queue."
-   Write-Output " -c, -container CONTAINER_NAME: name of the container on wich to start unit test default latest container"
-   Write-Output " -f, -filePath FILE_PATH: Path to file with experiments commands (default ../../localNspQueue.nsp)"
-   Write-Output " -h, -help: show this help message."
-   break
+   Write-Output "Usage: ./runSimLocally.ps1 [-container CONTAINER] [-filePath QUEUE_FILE]"
+   Write-Output "Copy a queue file into an NSP container and run its simulations there, one at a time."
+   Write-Output " -container CONTAINER: name or id of the container (default: the newest running NSP container)"
+   Write-Output " -filePath QUEUE_FILE: the queue (default: nsp-queues\localNspQueue.nsp in the repository root)"
+   Write-Output " -help: show this help message"
+   Write-Output "Each line of the queue is one runSim.sh command; lines that fail validation are skipped and recorded."
+   exit 0
 }
-
-# Use parameters in script
-Write-Output "Container: $container"
-Write-Output "filePath: $filePath"
-
-
-# run experiments from file
-  docker cp $filePath  ${container}:/usr/local/nsp-server/localSimulationQueue.nsp
-  docker exec $container bash -c ' /usr/local/nsp-server/src/sh/runSimLocally.sh'
-
-
-# run single simulation
-#  docker exec $container bash -c '  /usr/local/nsp-server/src/sh/runSim.sh --simulator genesis --modelName RetNet40 --simSuffix HPI-Docker-small-test  --simDesc RetNet40 --simTimeStepInSec 0.00005 --simTime 1 --columnDepth 3 --synapticProbability 0.1 --retX 5 --retY 8 --parallelMode 0 --numNodes 1 --modelInput 0 '
+if (-not $filePath) { $filePath = Join-Path $NspRoot 'nsp-queues\localNspQueue.nsp' }
+if (-not (Test-Path -LiteralPath $filePath -PathType Leaf)) { Stop-Nsp "queue file $filePath not found" }
+$container = Get-NspContainer $container
+Write-Output "Running the queue $filePath in $container."
+Get-Content -LiteralPath $filePath | docker exec -i -w /nsp/work $container tee localSimulationQueue.nsp | Out-Null
+Assert-NspExit
+docker exec -w /nsp/work $container runSimLocally.sh
+exit $LASTEXITCODE

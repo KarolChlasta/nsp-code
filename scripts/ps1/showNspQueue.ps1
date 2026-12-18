@@ -1,40 +1,29 @@
+# showNspQueue.ps1: show the local queue of an NSP container, or the remote queue.
 param(
    [switch] $local,
    [switch] $remote,
-   [string] $container,
+   [string] $container = '',
    [switch] $help
 )
-
-$tmpFile="queueTmp${PID}.txt"
+. "$PSScriptRoot\nspHost.ps1"
 
 if ($help) {
-   Write-Output "Usage: ./showNspQueue.ps1 [-local] [-remote] [-c CONTAINER_NAME] [-help]"
-   Write-Output "show Nsp Queue remote or locally on the latest run NSP container."
-   Write-Output " -c, -container CONTAINER_NAME: specifies the name or ID of the container to be acted upon"
-   Write-Output " -h, -help: show this help message."
-   break
+   Write-Output "Usage: ./showNspQueue.ps1 [-local | -remote] [-container CONTAINER]"
+   Write-Output "Show the local queue of an NSP container (default), or the remote queue in S3."
+   Write-Output " -local: the local queue of the container"
+   Write-Output " -remote: the remote queue in S3; needs nsp_storage=s3"
+   Write-Output " -container CONTAINER: name or id of the container (default: the newest running NSP container)"
+   Write-Output " -help: show this help message"
+   exit 0
 }
-
-# run experiments from file
-if($local){
-   # Use parameters in script
-   if(!$container){
-     $container = (docker ps -l -q --filter name=nsp_genesis)
-   }
-   Write-Output "Container: $container"
-   docker cp  ${container}:/usr/local/nsp-server/localSimulationQueue.nsp $tmpFile
+if ($remote) {
+   Read-NspConfig
+   Assert-NspS3
+   $container = Get-NspContainer $container
+   docker exec $container showQueue.sh --remote
 }
 else {
-   aws s3  cp  s3://nsp-project/requests/remoteSimulationQueue.nsp $tmpFile  
+   $container = Get-NspContainer $container
+   docker exec -w /nsp/work $container showQueue.sh
 }
-
-$fileInfo = Get-Item $tmpFile
-$fileSize = $fileInfo.Length
-
-if ($fileSize -le 5){
-   Write-Output "Empty queue."
-}
-
-Get-Content $tmpFile
-Remove-Item $tmpFile
-
+exit $LASTEXITCODE

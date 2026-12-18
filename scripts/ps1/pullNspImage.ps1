@@ -1,22 +1,18 @@
+# pullNspImage.ps1: download the NSP image.
 param(
-   [string] $tag = 'prod',
+   [string] $tag = '',
    [switch] $help
 )
-$containerName='nsp_genesis'
+. "$PSScriptRoot\nspHost.ps1"
 
 if ($help) {
-   Write-Output "Usage: ./pullNspImage.ps1 [-t TAG]"
-   Write-Output "Pull docker image from the Docker repository."
-   Write-Output " -tag TAG: tag of an image to download (prod, test or dev, default: prod)"
-   Write-Output " -h, -help: show this help message."
-   break
+   Write-Output "Usage: ./pullNspImage.ps1 [-tag TAG]"
+   Write-Output "Download the image karolchlasta/genesis-sim:TAG."
+   Write-Output " -tag TAG: image tag (default: $NspDefaultTag; the image of NSP 1.0 is prod)"
+   Write-Output " -help: show this help message"
+   exit 0
 }
-if ($u) {
-   $containerName=$containerName+"_"+$PID
-}
-
-# Use parameters in script
-Write-Output "tag: $tag"
-Write-Output "containerName: $containerName"
-
-docker pull karolchlasta/genesis-sim:$tag
+if (-not $tag) { $tag = $NspDefaultTag }
+$image = Get-NspImage $tag
+docker pull $image
+exit $LASTEXITCODE

@@ -1,19 +1,17 @@
+# loginNspContainer.ps1: open a shell in an NSP container.
 param(
-   [string] $container = (docker ps -l -q --filter name=nsp_genesis),
+   [string] $container = '',
    [switch] $help
 )
+. "$PSScriptRoot\nspHost.ps1"
 
 if ($help) {
-   Write-Output "Usage: ./loginNspContainer.ps1 [-c CONTAINER_NAME]"
-   Write-Output "This script allows you login to Docker container."
-   Write-Output " -c, -container CONTAINER_NAME: The container parameter specifies the name or ID of the container to be acted upon."
-   Write-Output " -h, -help : show this help message."
-   break
+   Write-Output "Usage: ./loginNspContainer.ps1 [-container CONTAINER]"
+   Write-Output "Open a shell in an NSP container."
+   Write-Output " -container CONTAINER: name or id of the container (default: the newest running NSP container)"
+   Write-Output " -help: show this help message"
+   exit 0
 }
-
-
-Write-Output "Container: $container"
-# Use parameters in script
-
-
+$container = Get-NspContainer $container
 docker exec -it $container bash
+exit $LASTEXITCODE

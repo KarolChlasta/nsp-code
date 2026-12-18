@@ -5,3 +5,6 @@
 *.bats      text eol=lf
 Dockerfile  text eol=lf
 tests/stubs/** text eol=lf
+
+# PowerShell scripts keep Windows line endings in every checkout.
+*.ps1       text eol=crlf

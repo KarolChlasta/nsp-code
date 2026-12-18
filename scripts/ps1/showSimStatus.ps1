@@ -1,21 +1,17 @@
-
- param(
-   [string] $container = (docker ps -l -q --filter name=nsp_genesis),
+# showSimStatus.ps1: show the progress of the current simulation.
+param(
+   [string] $container = '',
    [switch] $help
 )
+. "$PSScriptRoot\nspHost.ps1"
 
 if ($help) {
-   Write-Output "Usage: ./showSimStatus.sp1 [-c CONTAINER_NAME]"
-   Write-Output "Show consol output of the latest running container"
-   Write-Output " -c, -container CONTAINER_NAME: specifies the name or ID of the container to be acted upon"
-   Write-Output " -h, -help: show this help message."
-   break
+   Write-Output "Usage: ./showSimStatus.ps1 [-container CONTAINER]"
+   Write-Output "Show the progress of the current simulation."
+   Write-Output " -container CONTAINER: name or id of the container (default: the newest running NSP container)"
+   Write-Output " -help: show this help message"
+   exit 0
 }
-
-# Use parameters in script
-Write-Output "Container: $container"
-
-
-
-
- docker exec $container bash -c '  /usr/local/nsp-server/src/sh/showStat.sh ' 
+$container = Get-NspContainer $container
+docker exec $container showStat.sh
+exit $LASTEXITCODE
