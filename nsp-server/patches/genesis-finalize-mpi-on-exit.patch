@@ -1,0 +1,21 @@
+Finalize MPI when a PGENESIS script ends with exit or quit.
+
+FinalizePar() runs when the interpreter returns, while exit and quit end the
+process from do_exit() after its command callbacks. Registering FinalizePar()
+as a command callback lets every PGENESIS process call MPI_Finalize() before
+it exits, which Open MPI expects. GENESIS without MPI is unchanged: there
+FinalizePar() does nothing. The callback is added after SimStartup(), which
+initialises the callback list.
+
+Applied to GENESIS 2.6.2 by the NSP Dockerfile.
+
+--- a/genesis/src/sim/sim_main.c
++++ b/genesis/src/sim/sim_main.c
+@@ -393,6 +393,7 @@
+     ** initialization for the base simulator
+     */
+     SimStartup();
++    AddCommandCallback(FinalizePar);
+ 
+     /*
+     ** load the symbolic information for the rest of the libraries

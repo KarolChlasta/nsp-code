@@ -11,14 +11,14 @@
 # experiments/<id>, or in s3 mode its S3 URI.
 #
 # Environment: NSP_WORK_DIR, the directory the simulation runs in (default
-# /usr/local/nsp-server/simulationFolder, emptied at the start of every run);
+# /nsp/work/simulation, emptied at the start of every run);
 # NSP_RESULTS_WAIT, seconds to wait after the simulator ends before the results
 # are collected (default 120, the two pauses of NSP 1.0); NSP_GENESIS_DIR, the
-# GENESIS installation, with genesis/ and pgenesis/bin (default
-# /usr/local/genesis-2.4).
+# GENESIS installation, with genesis/ and pgenesis/bin (default /opt/genesis,
+# as in the NSP image).
 
 NSP_SH_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-NSP_GENESIS_DIR=${NSP_GENESIS_DIR:-/usr/local/genesis-2.4}
+NSP_GENESIS_DIR=${NSP_GENESIS_DIR:-/opt/genesis}
 export PATH="$PATH:$NSP_SH_DIR:$NSP_GENESIS_DIR/genesis:$NSP_GENESIS_DIR/pgenesis/bin"
 # shellcheck source=nspQueue.sh
 source "$NSP_SH_DIR/nspQueue.sh"
@@ -91,7 +91,7 @@ numNodes=${NSP_QUEUE_VALUES[numNodes]:-1}
 modelInput=${NSP_QUEUE_VALUES[modelInput]:-0}
 modelInputNumber=$(nsp_model_input_number "$modelInput")
 
-workDir=${NSP_WORK_DIR:-/usr/local/nsp-server/simulationFolder}
+workDir=${NSP_WORK_DIR:-/nsp/work/simulation}
 resultsWait=${NSP_RESULTS_WAIT:-120}
 if [[ ! $resultsWait =~ ^[0123456789]+$ ]]; then
     writeOutput.sh "runSim.sh: NSP_RESULTS_WAIT must be a number of seconds"
