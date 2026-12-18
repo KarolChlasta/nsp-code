@@ -1,414 +1,208 @@
-#!/bin/bash
-NSP_HOME="/usr/local/nsp-server"
-export PATH=$PATH:/usr/local/genesis-2.4/genesis:/usr/local/genesis-2.4/pgenesis/bin:${NSP_HOME}/src/sh;
-writeDebug.sh `basename "$0 started."`
-writeOutput.sh "The arguments passed in are : $@"
+#!/usr/bin/env bash
+# runSim.sh: run one simulation and store its model, results and statistics.
+#
+# Usage: runSim.sh --simulator genesis|pgenesis --modelName NAME [--option value ...]
+#
+# The options and the rules for their values are those of a queue line, checked
+# by nspQueue.sh. The model is copied from the model store, its NSP variables
+# are replaced by the values of this run, and the model, the results and a line
+# of global statistics are written to the storage chosen in config.nsp
+# (nspStorage.sh). The last line of output names the experiment: its key,
+# experiments/<id>, or in s3 mode its S3 URI.
+#
+# Environment: NSP_WORK_DIR, the directory the simulation runs in (default
+# /usr/local/nsp-server/simulationFolder, emptied at the start of every run);
+# NSP_RESULTS_WAIT, seconds to wait after the simulator ends before the results
+# are collected (default 120, the two pauses of NSP 1.0); NSP_GENESIS_DIR, the
+# GENESIS installation, with genesis/ and pgenesis/bin (default
+# /usr/local/genesis-2.4).
 
+NSP_SH_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+NSP_GENESIS_DIR=${NSP_GENESIS_DIR:-/usr/local/genesis-2.4}
+export PATH="$PATH:$NSP_SH_DIR:$NSP_GENESIS_DIR/genesis:$NSP_GENESIS_DIR/pgenesis/bin"
+# shellcheck source=nspQueue.sh
+source "$NSP_SH_DIR/nspQueue.sh"
+# shellcheck source=nspStorage.sh
+source "$NSP_SH_DIR/nspStorage.sh"
+# shellcheck source=nspModel.sh
+source "$NSP_SH_DIR/nspModel.sh"
 
+usage() {
+    cat << 'EOF'
+Usage: runSim.sh --simulator genesis|pgenesis --modelName NAME [--option value ...]
 
+Options, each at most once:
+  --simulator               genesis or pgenesis (required)
+  --modelName               a model in the model store (required)
+  --simSuffix               suffix of the experiment name (default 00)
+  --simDesc                 description of the experiment (default not-set)
+  --simTimeStepInSec        time step in seconds (default 0.00005)
+  --simTime                 simulated time in seconds (default 1)
+  --columnDepth             depth of the columns (default 25)
+  --synapticProbability     probability of a synapse, at most 1 (default 0.1)
+  --retX, --retY            size of the retina (default 5 and 8)
+  --parallelMode            0 runs nxgenesis, 1 runs pgenesis
+                            (default 0 for genesis, 1 for pgenesis)
+  --numNodes                number of PGENESIS nodes (default 1)
+  --modelInput              input pattern (default 0)
+  -h, --help                show this help
 
-
-function usage {
-        writeOutput.sh "./$(basename $0) -h --> shows usage"
+Example:
+  runSim.sh --simulator genesis --modelName RetNet40 --simSuffix test-01 --simDesc RetNet40 --simTimeStepInSec 0.00005 --simTime 1 --columnDepth 3 --synapticProbability 0.1 --retX 5 --retY 8 --parallelMode 0 --numNodes 1 --modelInput A
+EOF
 }
-# Define the options that the script accepts
-# The colon after each option indicates that the option requires an argument
-# The h option is used for the help parameter
-# Define the options that the script will accept
-OPTS=`getopt -o h --long simulator:,modelName:,simSuffix:,simDesc:,simTimeStepInSec:,simTime:,columnDepth:,synapticProbability:,retX:,retY:,parallelMode:,numNodes:,modelInput:,help -- "$@"`
 
-# Set the initial values of the variables
-
-
-help=false
-
-# Process the options
-eval set -- "$OPTS"
-while true ; do
-  case "$1" in
-    --simulator)
-      simulator="$2"
-      shift 2
-      ;;
-    --modelName)
-      modelName="$2"
-      shift 2
-      ;;
-    --simSuffix)
-      simSuffix="$2"
-      shift 2
-      ;;
-    --simDesc)
-      simDesc="$2"
-      shift 2
-      ;;
-    --simTimeStepInSec)
-      simTimeStepInSec="$2"
-      shift 2
-      ;;
-    --simTime)
-      simTime="$2"
-      shift 2
-      ;;
-    --columnDepth)
-      columnDepth="$2"
-      shift 2
-      ;;
-    --synapticProbability)
-      synapticProbability="$2"
-      shift 2
-      ;;
-    --retX)
-      retX="$2"
-      shift 2
-      ;;
-    --retY)
-      retY="$2"
-      shift 2
-      ;;
-    --parallelMode)
-      parallelMode="$2"
-      shift 2
-      ;;
-    --numNodes)
-      numNodes="$2"
-      shift 2
-      ;;
-    --modelInput)
-      modelInput="$2"
-      shift 2
-      ;;
+case ${1:-} in
     -h | --help)
-      help=true
-	  shift
-      ;;
-    --)
-      shift
-      break
-      ;;
-    *)
-      echo "Invalid option: $1"
-      exit 1
-      ;;
-  esac
+        usage
+        exit 0
+        ;;
+esac
+
+writeDebug.sh "runSim.sh started."
+writeOutput.sh "The arguments passed in are: $*"
+
+if ! nsp_queue_parse_args "$@"; then
+    writeOutput.sh "runSim.sh: $NSP_QUEUE_ERROR"
+    usage >&2
+    exit 1
+fi
+if ! nsp_storage_init; then
+    writeOutput.sh "runSim.sh: $NSP_STORAGE_ERROR"
+    exit 1
+fi
+
+simulator=${NSP_QUEUE_VALUES[simulator]}
+modelName=${NSP_QUEUE_VALUES[modelName]}
+simSuffix=${NSP_QUEUE_VALUES[simSuffix]:-00}
+simDesc=${NSP_QUEUE_VALUES[simDesc]:-not-set}
+simTimeStepInSec=${NSP_QUEUE_VALUES[simTimeStepInSec]:-0.00005}
+simTime=${NSP_QUEUE_VALUES[simTime]:-1}
+columnDepth=${NSP_QUEUE_VALUES[columnDepth]:-25}
+synapticProbability=${NSP_QUEUE_VALUES[synapticProbability]:-0.1}
+retX=${NSP_QUEUE_VALUES[retX]:-5}
+retY=${NSP_QUEUE_VALUES[retY]:-8}
+if [[ $simulator == pgenesis ]]; then
+    parallelMode=${NSP_QUEUE_VALUES[parallelMode]:-1}
+else
+    parallelMode=${NSP_QUEUE_VALUES[parallelMode]:-0}
+fi
+numNodes=${NSP_QUEUE_VALUES[numNodes]:-1}
+modelInput=${NSP_QUEUE_VALUES[modelInput]:-0}
+modelInputNumber=$(nsp_model_input_number "$modelInput")
+
+workDir=${NSP_WORK_DIR:-/usr/local/nsp-server/simulationFolder}
+resultsWait=${NSP_RESULTS_WAIT:-120}
+if [[ ! $resultsWait =~ ^[0123456789]+$ ]]; then
+    writeOutput.sh "runSim.sh: NSP_RESULTS_WAIT must be a number of seconds"
+    exit 1
+fi
+if [[ $workDir != /* || -z ${workDir//\//} || $workDir/ == */./* || $workDir/ == */../* ]]; then
+    writeOutput.sh "runSim.sh: NSP_WORK_DIR must be an absolute path other than /, without . or .. parts"
+    exit 1
+fi
+
+experimentId=$(date '+%Y-%m-%d-%H%M%S')
+if [[ $simulator == pgenesis ]]; then
+    experimentId+="_${modelName}_${simTime}s_${simSuffix}"
+else
+    experimentId+="_${modelName}_${retX}x${retY}_${columnDepth}_${modelInput}_${simTime}_${simSuffix}"
+fi
+experiment="experiments/$experimentId"
+
+rm -rf -- "$workDir"
+if ! mkdir -p -- "$workDir" || ! cd -- "$workDir"; then
+    writeOutput.sh "runSim.sh: cannot use the work directory $workDir"
+    exit 1
+fi
+
+startDate=$(date +"%Y-%m-%d %H:%M:%S")
+{
+    echo "Scientist: ${nsp_scientist_name:-} ${nsp_scientist_surname:-}"
+    echo ""
+    echo "Email: ${nsp_scientist_email:-}"
+    echo ""
+    echo "Date of Starting Experiment: $startDate"
+    echo ""
+    echo "Project Information:"
+    echo "${nsp_project_info:-}"
+    echo "Parameters:"
+    echo "1. simulator = $simulator"
+    echo "2. modelName = $modelName"
+    echo "3. simSuffix = $simSuffix"
+    echo "4. simDesc = $simDesc"
+    echo "5. simTimeStepInSec = $simTimeStepInSec"
+    echo "6. simTime = $simTime"
+    echo "7. columnDepth = $columnDepth"
+    echo "8. synapticProbability = $synapticProbability"
+    echo "9. retX = $retX"
+    echo "10. retY = $retY"
+    echo "11. parallelMode = $parallelMode"
+    echo "12. numNodes = $numNodes"
+    echo "13. modelInput = $modelInput ($modelInputNumber)"
+    showSystemInfo.sh
+} | tee simulationInfo.out
+
+writeOutput.sh "Get model $modelName from the model store."
+if ! nsp_model_get "$modelName" .; then
+    writeOutput.sh "runSim.sh: $NSP_STORAGE_ERROR"
+    exit 1
+fi
+if [[ ! -f $modelName.g ]]; then
+    writeOutput.sh "runSim.sh: model $modelName has no file $modelName.g"
+    exit 1
+fi
+mv -- "$modelName.g" "$modelName.g.org"
+nsp_substitute_variables "$modelName.g.org" "$modelName.g" \
+    modelName="$modelName" simSuffix="$simSuffix" simDesc="$simDesc" \
+    simTimeStepInSec="$simTimeStepInSec" simulationTimeStepInSec="$simTimeStepInSec" \
+    simTime="$simTime" simulationTime="$simTime" columnDepth="$columnDepth" \
+    synapticProbability="$synapticProbability" retX="$retX" retY="$retY" \
+    parallelMode="$parallelMode" numNodes="$numNodes" modelInput="$modelInputNumber"
+
+writeOutput.sh "Store the model with the experiment, $experiment."
+for f in *; do
+    if [[ -f $f ]]; then
+        nsp_storage_put "$f" "$experiment/model/$f"
+    fi
 done
 
-# Display help message if the -h or --help option was specified
-if $help ; then
-  cat <<EOF
-Usage: runSim.sh [OPTION...]
-
-Options:
-  --simulator               Name of simulator
-  --modelName               Name of the model to run
-  --simSuffix        Suffix to be added to the experiment name
-  --simDesc          Description of the experiment
-  --simTimeStepInSec Time step of the simulation in seconds
-  --simTime          Total simulation time in seconds
-  --columnDepth             Depth of the columns in the model
-  --synapticProbability     Probability of creating a synapse
-  --retX                    X size of the retina
-  --retY                    Y size of the retina
-  --parallelMode            Mode to use for parallel execution
-  --numNodes                Number of nodes to use for parallel execution
-  --modelInput              Input file for the model
-  -h, --help                Display this help message
-
-
-Example: 
-  ./runSim.sh --simulator genesis --modelName RetNet40 --simSuffix HPI-Docker-01  --simDesc RetNet40-description --simTimeStepInSec 0.00005 --simTime 1 --columnDepth 3 --synapticProbability 0.1 --retX 5 --retY 8 --parallelMode 0 --numNodes 1 --modelInput A
-EOF
-  exit 0
-fi
-
-if [ ! -n "$simulator" ]; then
-    echo 'Simulator to run not set'
-    exit 1
-fi
-
-if [ "$simulator" == "genesis" ]; then 
-
-if [ ! -n "$modelName" ]; then
-    modelName'RetNet40'
-    echo  "Defult modelName set $modelName"
-    exit 1
-fi
-
-if [ ! -n "$simSuffix" ]; then
-    simSuffix='00'
-	echo "Defult simSuffix set $simSuffix"
-fi
-
-if [ ! -n "$simDesc" ]; then
-    simDesc='Experiment desctiption not set'
-	echo "Defult simDesc set $simDesc"
-fi
-
-if [ ! -n "$simTimeStepInSec" ]; then
-    simTimeStepInSec=0.00005
-	echo "Defult simTimeStepInSec set $simTimeStepInSec"
-fi
-validateRealNumber.sh $simTimeStepInSec || exit -1
-
-
-if [ ! -n "$simTime" ]; then
-    simTime=1
-    echo "Defult simTime set $simTime"
-fi
-validatePositiveInteger.sh $simTime || exit -1
-
-
-if [ ! -n "$columnDepth" ]; then
-    columnDepth=25
-    echo "Defult columnDepth set $columnDepth"
-fi
-validatePositiveInteger.sh $columnDepth || exit -1
-
-
-if [ ! -n "$synapticProbability" ]; then
-    synapticProbability=0.1
-    echo "Defult synapticProbability set $synapticProbability"
-fi
-
-validateRealNumber.sh $synapticProbability || exit -1
-
-
-if [ ! -n "$retX" ]; then
-    retX=5
-    echo "Defult retX set $retX"
-fi
-validatePositiveInteger.sh $retX || exit -1
-
-
-if [ ! -n "$retY" ]; then
-    retY=8
-    echo "Defult retY set $retY"
-fi
-
-validatePositiveInteger.sh $retY || exit -1
-validateRange.sh $retX $retX $retY || exit -1
-validateRange.sh $retY $retX $retY || exit -1
-
-
-if [ ! -n "$parallelMode}" ]; then
-    parallelMode=0
-    echo "Defult parallelMode set $parallelMode"
-fi
-
-if [ ! -n "$numNodes" ]; then
-    numNodes=1
-    echo "Defult numNodes set $numNodes"
-fi
-validatePositiveInteger.sh $numNodes || exit -1
-
-if [ ! -n "$modelInput" ]; then
-    modelInput=0
-    echo "Defult numNodes set $modelInput"
-fi
-
-elif [ "$simulator" == "pgenesis" ]; then
-
-if [ ! -n "$modelName" ]; then
-    modelName'2neurons'
-    echo  "Defult modelName set $modelName"
-fi
-
-if [ ! -n "$simSuffix" ]; then
-    simSuffix='00'
-	echo "Defult simSuffix set $simSuffix"
-fi
-
-if [ ! -n "$simDesc" ]; then
-    simDesc='Experiment desctiption not set'
-	echo "Defult simDesc set $simDesc"
-fi
-
-if [ ! -n "$simTimeStepInSec" ]; then
-    simTimeStepInSec=0.00005
-	echo "Defult simTimeStepInSec set $simTimeStepInSec"
-fi
-validateRealNumber.sh $simTimeStepInSec || exit -1
-
-
-if [ ! -n "$simTime" ]; then
-    simTime=1
-    echo "Defult simTime set $simTime"
-fi
-validatePositiveInteger.sh $simTime || exit -1
-
-
-if [ ! -n "$columnDepth" ]; then
-    columnDepth=25
-    echo "Defult columnDepth set $columnDepth"
-fi
-validatePositiveInteger.sh $columnDepth || exit -1
-
-
-if [ ! -n "$synapticProbability" ]; then
-    synapticProbability=0.1
-    echo "Defult synapticProbability set $synapticProbability"
-fi
-
-validateRealNumber.sh $synapticProbability || exit -1
-
-
-if [ ! -n "$retX" ]; then
-    retX=5
-    echo "Defult retX set $retX"
-fi
-validatePositiveInteger.sh $retX || exit -1
-
-
-if [ ! -n "$retY" ]; then
-    retY=8
-    echo "Defult retY set $retY"
-fi
-
-validatePositiveInteger.sh $retY || exit -1
-validateRange.sh $retX $retX $retY || exit -1
-validateRange.sh $retY $retX $retY || exit -1
-
-
-if [ ! -n "$parallelMode}" ]; then
-    parallelMode=1
-    echo "Defult parallelMode set $parallelMode"
-fi
-
-if [ ! -n "$numNodes" ]; then
-    numNodes=1
-    echo "Defult numNodes set $numNodes"
-fi
-validatePositiveInteger.sh $numNodes || exit -1
-
-if [ ! -n "$modelInput" ]; then
-    modelInput=0
-    echo "Defult numNodes set $modelInput"
-fi
-
-fi
-
-
-
-
-
-
-modelInputNumber=$(echo $modelInput | sed '1,$s/P/10/g' | sed '1,$s/J/11/g' | sed '1,$s/A/12/g' | sed '1,$s/T/13/g' | sed '1,$s/K/14/g')
-
-NSP_PATH='/usr/local/nsp-server'
-cd $NSP_HOME
-expFolderName="simulationFolder"
-whoami
-### Check for dir, if not found create it using the mkdir ##
-[ ! -d "$expFolderName" ] && mkdir -p "$expFolderName"
-cd "$expFolderName"
-writeOutput.sh "Folder Cleared."
-rm -rf *
-ls -ltr
-
-workingPath="${NSP_HOME}/${expFolderName}"
-
-export SIM_WORK_DIR=$workingPath
-startDate=$(date +"%Y-%m-%d %H:%M:%S")
-(
-echo "Scientist: ${nsp_scientist_name} ${nsp_scientist_surname}"
-echo ""
-echo "Email: ${nsp_scientist_email}"
-echo ""
-echo "Date of Starting Experiment: $startDate"
-echo ""
-echo "Project Information:"
-echo "${nsp_project_info}"
-
-echo 'Parameters:'
-echo "1. simulator = $simulator"
-echo "2. modelName = $modelName"
-echo "3. simSuffix = $simSuffix"
-echo "4. simDesc = $simDesc"
-echo "5. simTimeStepInSec = $simTimeStepInSec"
-echo "6. simTime = $simTime"
-echo "7. columnDepth = $columnDepth"
-echo "8. synapticProbability = $synapticProbability"
-echo "9. retX = $retX"
-echo "10. retY = $retY"
-echo "11. parallelMode = $parallelMode"
-echo "12. numNodes = $numNodes"
-echo "13. modelInput = $modelInput ($modelInputNumber)"
-
-
-
-showSystemInfo.sh
-) | tee simulationInfo.out
-
-
-# s3 folder for simulation
-experimentS3FolderName=`date '+%Y-%m-%d-%T'`
-experimentS3FolderName=$(echo $experimentS3FolderName | sed '1,$s/://g')
-
-if [ "$simulator" == "pgenesis" ]; then
-  experimentS3FolderName+="_${modelName}_${simTime}s_${simSuffix}"
-else
-  experimentS3FolderName+="_${modelName}_${retX}x${retY}_${columnDepth}_${modelInput}_${simTime}_${simSuffix}"
-fi
-
-
-cd "$workingPath"
-writeOutput.sh 'Download model from s3.'
-downloadModel.sh $modelName $workingPath
-#apply parameters
-mv "$modelName.g" "$modelName.g.org"
-cat "$modelName.g.org" | sed '1,$s/\$modelName\$/'$modelName'/g'| sed '1,$s/\$simTimeStepInSec\$/'$simTimeStepInSec'/g' | sed '1,$s/\$simTime\$/'$simTime'/g' | sed '1,$s/\$columnDepth\$/'$columnDepth'/g' | sed '1,$s/\$synapticProbability\$/'$synapticProbability'/g' | sed '1,$s/\$retX\$/'$retX'/g' | sed '1,$s/\$retY\$/'$retY'/g' | sed '1,$s/\$modelInput\$/'$modelInputNumber'/g' > "$modelName.g"
-
-ls -ltr
-writeOutput.sh 'Upload model to experiment in s3.'
-for f in `ls -1`; do aws s3 cp ${f} s3://nsp-project/experiments/${experimentS3FolderName}/model/${f}; done
-
-writeOutput.sh 'Download model files .g and .p.'
-for f in `aws s3 ls s3://nsp-project/experiments/${experimentS3FolderName}/model --recursive| awk '{print $4}'| grep -E "*.g|*.p"`; do aws s3 cp s3://nsp-project/${f} .; done
-
-pwd
-writeOutput.sh 'Downloaded files from s3.'
-ls -ltr
 date >> simulationInfo.out
-
-if [ "$parallelMode" -eq "0" ]
-    then
-        writeOutput.sh  'nxgenesis started.'
-        #screen -d -m 'genesis $modelName.g 1> $modelName.out 2> $modelName.out'
-        nxgenesis -batch -notty $modelName.g 1> $modelName.out 2> $modelName.err
-
-
-    else
-        writeOutput.sh  'pgenesis started.'
-        pgenesis -nodes $numNodes -nox -batch -notty $modelName.g 1> $modelName.out 2> $modelName.err
+if [[ $parallelMode == 0 ]]; then
+    writeOutput.sh "nxgenesis started."
+    nxgenesis -batch -notty "$modelName.g" > "$modelName.out" 2> "$modelName.err"
+else
+    writeOutput.sh "pgenesis started."
+    pgenesis -nodes "$numNodes" -nox -batch -notty "$modelName.g" > "$modelName.out" 2> "$modelName.err"
 fi
-
-#while [ $(ps -fe | grep "genesis" | grep "batch" | grep -v grep | grep -v defunct | wc -l) -gt 0 ]
-#do
-#    writeOutput.sh "sleep for 60"
-#    sleep 60
-#    ls -ltr *.dat ||  ls -ltr *.out
-#    for f in `ls -1 | grep ".dat"`; do writeOutput.sh ""$f":"`tail -n 1 $f;`; done
-#
-#done
-
-writeOutput.sh 'Simulation finished'
+simStatus=$?
+writeOutput.sh "Simulation finished with exit status $simStatus."
 endDate=$(date +"%Y-%m-%d %H:%M:%S")
-ls -ltr
-echo 'End Time: '$endDate >> simulationInfo.out
-
+echo "End Time: $endDate" >> simulationInfo.out
 calculatePeriod.sh --start-date "$startDate" --end-date "$endDate" >> simulationInfo.out
-writeOutput.sh "Waiting 60s for .out files."
-sleep 60
-for f in `ls -1 | grep -E ".out|.sts|.err"`; do aws s3 cp $f s3://nsp-project/experiments/$experimentS3FolderName/results/$f; done
-writeOutput.sh "Waiting 60s for .dat files."
-sleep 60
-for f in `ls -1 | grep -E ".dat"`; do aws s3 cp $f s3://nsp-project/experiments/$experimentS3FolderName/results/$f; done
 
-writeOutput.sh "Results uploaded into s3://nsp-project/experiments/$experimentS3FolderName/results/"
+if (( resultsWait > 0 )); then
+    writeOutput.sh "Waiting ${resultsWait}s for the result files."
+    sleep "$resultsWait"
+fi
+shopt -s nullglob
+for f in *.out *.sts *.err *.dat; do
+    nsp_storage_put "$f" "$experiment/results/$f"
+done
+shopt -u nullglob
+writeOutput.sh "Results stored in $experiment/results."
 
 writeOutput.sh "Save global statistics."
-saveStat.sh "${NSP_HOME}/globalStatistics.sts" "${NSP_HOME}/${expFolderName}/${modelName}.out" " $experimentS3FolderName $simSuffix $simDesc $simTimeStepInSec $simTime $columnDepth $synapticProbability $retX $retY $parallelMode $numNodes $modelInput"
-writeDebug.sh `basename "$0 finished."`
-writeOutput.sh "Experiment finished and is accessible via uri:"
-# uri will be used by other script downloadSim. do not touch
-echo "s3://nsp-project/experiments/${experimentS3FolderName}"
+saveStat.sh "$workDir/globalStatistics.nsp" "$workDir/$modelName.out" \
+    " $experimentId $simSuffix $simDesc $simTimeStepInSec $simTime $columnDepth $synapticProbability $retX $retY $parallelMode $numNodes $modelInput"
+
+writeDebug.sh "runSim.sh finished."
+writeOutput.sh "Experiment finished: $experiment"
+# Other scripts read the last line: keep it the experiment's key or S3 URI.
+if [[ $NSP_STORAGE_MODE == s3 ]]; then
+    writeOutput.sh "Experiment finished and is accessible via uri:"
+    nsp_storage_location "$experiment"
+else
+    printf '%s\n' "$experiment"
+fi
+exit "$simStatus"

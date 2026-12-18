@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Test stub for pgenesis: records its arguments and writes a small result.
+printf 'pgenesis %s\n' "$*" >> "$NSP_TEST_CALLS"
+echo "0.5 -0.065"
+echo "1 2 3" > TestNet-0-column.dat
+exit "${NSP_TEST_SIM_STATUS:-0}"

@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Test stub for nxgenesis: records its arguments and writes a small result.
+printf 'nxgenesis %s\n' "$*" >> "$NSP_TEST_CALLS"
+echo "0.5 -0.065"
+echo "1.0 -0.064"
+echo "1 2 3" > TestNet-0-column.dat
+exit "${NSP_TEST_SIM_STATUS:-0}"
