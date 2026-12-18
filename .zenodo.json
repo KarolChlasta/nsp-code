@@ -1,0 +1,15 @@
+{
+  "upload_type": "software",
+  "creators": [
+    { "name": "Chlasta, Karol" },
+    { "name": "Sochaczewski, Paweł" }
+  ],
+  "license": "gpl-2.0",
+  "related_identifiers": [
+    {
+      "identifier": "https://doi.org/10.3389/fninf.2023.1122470",
+      "relation": "isSupplementTo",
+      "resource_type": "publication-article"
+    }
+  ]
+}

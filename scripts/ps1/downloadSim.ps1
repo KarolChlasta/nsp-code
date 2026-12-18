@@ -7,7 +7,7 @@ param([
 if ($help) {
    Write-Output "Usage: ./downloadSim.sh [ -uri URI]"
    Write-Output "Download experiments from S3."
-   Write-Output " -uri URI: uri path to s3 simulation name like s3://nsp-project/experiments/2022-11-29-003729_RetNet40_5x8_75_0_1_AWS-Docker/ "
+   Write-Output " -uri URI: uri path to s3 simulation name like s3://your-bucket/experiments/2022-11-29-003729_RetNet40_5x8_75_0_1_AWS-Docker/ "
    Write-Output " -h, -help: show this help message."
    break
 }

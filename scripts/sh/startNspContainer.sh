@@ -2,7 +2,7 @@
 # script that start NSP container
 
 # Set default values for parameters
-tag=prod
+tag=1.0.1
 containerName='nsp_genesis'
 envFile='../../config.nsp'
 
@@ -30,7 +30,7 @@ case $key in
     -h|--help)
     echo "Usage: ./startNspContainer.sh [-t TAG]"
     echo "create new container from the image based on tag."
-    echo " -t, --tag TAG: tag of an image to run (prod, test or dev, default: prod)"
+    echo " -t, --tag TAG: tag of an image to run (default: 1.0.1)"
     echo " -u, --unique: option to generate unique container name"
     echo " -e, --env-file: environment file location"
     echo " -h, --help: show this help message"

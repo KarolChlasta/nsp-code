@@ -3,7 +3,7 @@
 # script that pull image with the tag from parameters to remote docker repository
 
 # Set default values for parameters
-tag=prod
+tag=1.0.1
 
 # Process command line arguments
 while [[ $# -gt 0 ]]
@@ -19,7 +19,7 @@ case $key in
     -h|--help)
     echo "Usage: ./pullNspImage.sh [-t TAG]"
     echo "Pull docker image from the Docker repository.."
-    echo " -t, --tag TAG: tag of an image to download (prod, test or dev, default: prod)"
+    echo " -t, --tag TAG: tag of an image to download (default: 1.0.1)"
     echo " -h, --help: show this help message"
     exit 0
     ;;

@@ -20,6 +20,7 @@ case $key in
     n="$2"
     shift # past argument
     shift # past value
+    ;;
     -h|--help)
     echo "Usage: ./listSim.sh [-n NUM]"
     echo "Show Experiments from S3."

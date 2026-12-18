@@ -40,6 +40,10 @@ Provide the required AWS and user configuration in the **config file** nsp-code/
   nsp_aws_secret_access_key=YYYYYYYYY
   nsp_region=eu-west-1
   ```
+  - Set the S3 bucket that NSP uses for models, queues and results:
+  ```
+  nsp_s3_bucket=your-bucket
+  ```
   - Fill in the rest of variables:
   ```
   nsp_scientist_name=unknown
@@ -153,11 +157,11 @@ runSim.sh --simulator pgenesis --modelName 2neurons --simSuffix First-Local-e4 -
 - Download your simulation from NSP's central storage service (AWS S3)
   - Linux
   ```
-  ./downloadSim.sh --uri s3://nsp-project/experiments/2022-11-29-111703_RetNet40_5x8_50_0_1_AWS-Docker
+  ./downloadSim.sh --uri s3://your-bucket/experiments/2022-11-29-111703_RetNet40_5x8_50_0_1_AWS-Docker
   ```
   - Windows
   ```
-  .\downloadSim.ps1 -uri s3://nsp-project/experiments/2022-11-29-003729_RetNet40_5x8_75_0_1_AWS-Docker
+  .\downloadSim.ps1 -uri s3://your-bucket/experiments/2022-11-29-003729_RetNet40_5x8_75_0_1_AWS-Docker
   ```
 - When all the experiments have finished executiing stop the NSP container:
   - Linux
@@ -207,7 +211,7 @@ runSim.sh --simulator pgenesis --modelName 2neurons --simSuffix First-Local-e4 -
   ```
 
 ### Development (Linux)
-By default NSP uses cybernetic models downloaded from the NSP's central storage service ([AWS S3](s3://nsp-project/models)).
+By default NSP uses cybernetic models downloaded from the NSP's central storage service (the AWS S3 bucket set as nsp_s3_bucket in config.nsp).
 
 - In case of implementing new features to the models, load the models from nsp-model repository into NSP's defined central storage service (AWS S3):
  ```
@@ -216,11 +220,11 @@ By default NSP uses cybernetic models downloaded from the NSP's central storage 
 
 - In case of implementing changes to the NSP itself, build your new Docker image from nsp-code:
 ```
-./buildNspImage.sh --tag prod --branch main
+./buildNspImage.sh --tag dev --branch main
 ```
 - Push your updated NSP Docker image into the repository:
 ```
-./pushNspImage.sh --tag prod 
+./pushNspImage.sh --tag dev 
 ```
 - Perform NSP your unit/regression testing:
 ```
