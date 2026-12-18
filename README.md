@@ -1,239 +1,225 @@
-NSP: Neural Simulation Pipeline
-===============================
-All the source code needed to run Neural Simulation Pipeline. The NSP is written in Bash and PowerShell (User Scripts). It currently supports GENESIS (the GEneral NEural SImulation System) and PGENESIS (Parallel GENESIS).
+# NSP: Neural Simulation Pipeline
 
-GENESIS is a general purpose simululation platform that was developed to support the simulation of neural systems. PGENESIS (Parallel GENESIS) is designed to allow researchers to run simulations faster on parallel hardware; it supports both running simulations of large networks on multiple processors, and running many simulations concurrently (e.g. for parameter searching).
+[![Paper](https://img.shields.io/badge/DOI-10.3389%2Ffninf.2023.1122470-blue)](https://doi.org/10.3389/fninf.2023.1122470)
+[![Software DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25362998.svg)](https://doi.org/10.5281/zenodo.25362998)
+[![Licence](https://img.shields.io/badge/licence-GPL--2.0-blue)](LICENSE.md)
 
-This is the main repository for the NSP project, that uses GENESIS/PGENESIS Docker image from [DockerHub](https://hub.docker.com/repository/docker/karolchlasta/genesis-sim). The scripts were tested both under Linux (Ubuntu 18.04) and Windows (11).
+NSP runs simulations of biologically realistic neural networks in
+[GENESIS](https://genesis-sim.org/) and PGENESIS (Parallel GENESIS), packaged in a Docker
+container, on a workstation or in the AWS cloud. A simulation is described by one line of a
+plain-text queue; NSP takes the model, sets its parameters, runs the simulator, and stores the
+model, the results and a line of global statistics together in Amazon S3, so that every
+experiment can be traced and repeated.
 
-![Diafram of NSP](https://github.com/KarolChlasta/nsp-code/blob/main/img/NSP_Simple.png)
+The user scripts are written in Bash (Linux and macOS) and PowerShell (Windows).
 
-### Pre-requisits
-- Install and run Docker:
-  - [Install Docker on Windows](https://docs.docker.com/desktop/install/windows-install/)
-  - [Install Docker on Linux](https://docs.docker.com/desktop/install/linux-install/)
-- For Windows 11, if the executing of PowereShell scripts is blocked on your local machine, please set the execution policy for your computer using the WindowsTerminal as Administrator.
-  - Press Win + X
-  - Select Windows Terminal (Administrator).
-  - Run:
-  ```
-  Set-ExecutionPolicy RemoteSigned
-  ```
-- Install AWS CLI [Install AWS CLI on Linux/Windows](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html).
+![Overview of NSP](img/NSP_Simple.png)
 
-### Installing NSP on Linux/Windows
-- Download the NSP from GitHub, by downloading .Zip file of the main branch (https://github.com/KarolChlasta/nsp-code -> Code -> Download ZIP)or by cloning [nsp-code](https://github.com/KarolChlasta/nsp-code/ "nsp-code") repository to your local machine:
-```
-git clone https://github.com/KarolChlasta/nsp-code.git 
-```
-- Create your Docker account at [Dockerhub](https://hub.docker.com/ "Dockerhub home").
-- Log into your Docker account:
-```
-docker login -u USER_NAME
-```
-- Configure NSP
-Provide the required AWS and user configuration in the **config file** nsp-code/config.nsp.
+## Citation
 
-  - Generate your access and secrets keys, and add to the file.
-  ```
-  nsp_aws_access_key_id=XXXXXXXXX
-  nsp_aws_secret_access_key=YYYYYYYYY
-  nsp_region=eu-west-1
-  ```
-  - Set the S3 bucket that NSP uses for models, queues and results:
-  ```
-  nsp_s3_bucket=your-bucket
-  ```
-  - Fill in the rest of variables:
-  ```
-  nsp_scientist_name=unknown
-  nsp_scientist_surname=unknown
-  ```
-  - Configure the AWS CLI on your local workstation:
-  ```
-  aws configure set aws_access_key_id XXXXXXXXX
-  aws configure set aws_secret_access_key  YYYYYYYYY
-  aws configure set region eu-west-1
-  ```
-- Go to the folder with NSP scripts:
-  - Linux
-  ```
-  /bin/bash
-  cd nsp-code/scripts/sh
-  ```
-  - Windows
-  ```
-  powershell
-  cd nsp-code\scripts\ps1
-  ```
-- To check connection with AWS cloud. Try to check contenet of remote NSP queue:
-  - Linux
-  ```
-  ./showNspQueue.ssh -remote
-  ```
-  - Windows
-  ```
-  .\showNspQueue.ps1 -remote
-  ```
+If you use NSP in your work, please cite the paper:
 
-- To get help about any NSP command parameters use -h switch:
-  - Linux  
-  ```
-  ./pullNspImage.sh -h
-  ```
-  - Windows
-  ```
-  .\pullNspImage.ps1 -h
-  ```
-- Fetch Docker image of NSP:
-  - Linux  
-  ```
-  ./pullNspImage.sh
-  ```
-  - Windows
-  ```
-  .\pullNspImage.ps1
-  ```
-- Start your NSP container from the pulled Docker image. On Linux system, adding & allows you to continue with a further commands in the same Window:
-  - Linux
-  ```
-  ./startNspContainer.sh &
-  ```
-  - Windows
-  ```
-  .\startNspContainer.ps1 
-  ```
-- Run experiments using RetNet(8x5,1,25) for the visual task of viewing '0','A','1'. This will allow you to validate your NSP installation and determine if your setup is complete. Run:
-  - Linux
-  ```
-  ./runSampleSim.sh 
-  ```
-  - Windows
-  ```
-  .\runSampleSim.ps1
-  ```
+> Chlasta, K., Sochaczewski, P., Wójcik, G. M., & Krejtz, I. (2023). Neural Simulation Pipeline:
+> Enabling container-based simulations on-premise and in public clouds. *Frontiers in
+> Neuroinformatics*, 17, 1122470. https://doi.org/10.3389/fninf.2023.1122470
 
-### Executing experiments
-- Go to the nsp-code repository cloned earlier. In the main folder:
-  - Linux
-  ```
-  cd nsp-code/scripts/sh
-  ```
-  - Windows
-  ```
-  powershell
-  cd nsp-code\scripts\ps1
-  ```
-- To execute your simulation locally, design the simulation's input parameters, and add all the task definitions to your **local simulation queue** by editing localNspQueue.nsp.
-- Please remember about adding a semicolon after every command.
+The software is archived on Zenodo:
+[doi:10.5281/zenodo.25362998](https://doi.org/10.5281/zenodo.25362998) (all versions). NSP is
+also the subject of the doctoral thesis *Neural Simulation Pipeline for Liquid State Machines*
+(Polish-Japanese Academy of Information Technology), defended on 24 July 2023.
 
-The sample simulation task definition commands including RetNet40 Model with 3 different input patterns that are numbers (0, 1) and letter (A); and one 2neurons parallel model for localNspQueue.nsp are presented below:
-```
-runSim.sh --simulator genesis --modelName RetNet40 --simSuffix First-Local-e1  --simDesc RetNet40 --simTimeStepInSec 0.00005 --simTime 1 --columnDepth 25 --synapticProbability 0.1 --retX 5 --retY 8 --parallelMode 0 --numNodes 1 --modelInput 0;
-runSim.sh --simulator genesis --modelName RetNet40 --simSuffix First-Local-e2  --simDesc RetNet40 --simTimeStepInSec 0.00005 --simTime 1 --columnDepth 25 --synapticProbability 0.1 --retX 5 --retY 8 --parallelMode 0 --numNodes 1 --modelInput A;
-runSim.sh --simulator genesis --modelName RetNet40 --simSuffix First-Local-e3  --simDesc RetNet40 --simTimeStepInSec 0.00005 --simTime 1 --columnDepth 25 --synapticProbability 0.1 --retX 5 --retY 8 --parallelMode 0 --numNodes 1 --modelInput 1;
+## Versions
+
+| Version | Code | Docker image | Archive |
+|---|---|---|---|
+| [v1.0](https://github.com/KarolChlasta/nsp-code/releases/tag/v1.0) | as published in the paper | `karolchlasta/genesis-sim:prod` | [10.5281/zenodo.25362999](https://doi.org/10.5281/zenodo.25362999) |
+| [v1.0.1](https://github.com/KarolChlasta/nsp-code/releases/tag/v1.0.1) | this branch: v1.0 set up to run on current systems with an S3 bucket of your own | `karolchlasta/genesis-sim:1.0.1` | [10.5281/zenodo.25364419](https://doi.org/10.5281/zenodo.25364419) |
+| 2.0 | in development on the branch [`v2`](https://github.com/KarolChlasta/nsp-code/tree/v2) | | |
+
+v1.0.1 runs the same simulation code and the same GENESIS 2.4 build as v1.0, so it gives the same
+results; the changes are listed in [its release notes](docs/releases/v1.0.1.md). Version 2.0 runs
+without an AWS account by default, keeps Amazon S3 as an option, takes AWS credentials from the
+standard AWS credential chain and moves to GENESIS 2.5.3.
+
+## How NSP works
+
+- **User scripts** (`scripts/sh`, `scripts/ps1`) run on your computer. They start and stop the
+  NSP container, hand it simulation queues and fetch the results.
+- **The container** (`karolchlasta/genesis-sim`, built from `nsp-server`) holds GENESIS 2.4 and
+  PGENESIS on Ubuntu 18.04 and the scripts that run a simulation (`nsp-server/src/sh`).
+- **Models** come from the [nsp-model](https://github.com/KarolChlasta/nsp-model) repository,
+  for example RetNet40, a retina connected to a column of neurons, and 2neurons for PGENESIS.
+  They are kept in your S3 bucket under `models/genesis/`.
+- **Queues** are text files of simulation lines. The *local queue* is run by a container on your
+  computer; the *remote queue* is kept in S3 and taken one simulation at a time by every running
+  NSP container, on your computer or in the cloud.
+- **Results** go to `experiments/<id>/` in the bucket, with the model as run in `model/` and the
+  simulator output in `results/`. Each experiment also adds a line to
+  `experiments/globalStatistics.nsp`.
+- **Cloud deployment**: `infra/` and `modules/` hold the Terraform code for running NSP
+  containers on Amazon ECS with AWS Fargate, as shown in Figure 4 of the paper.
+
+## Requirements
+
+- [Docker](https://docs.docker.com/get-docker/) (Docker Engine or Docker Desktop). The image is
+  built for `linux/amd64`.
+- An AWS account with an S3 bucket for NSP, and
+  [AWS CLI version 2](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html)
+  on your computer.
+- Git, and Bash on Linux and macOS or PowerShell on Windows.
+
+## Getting started
+
+The commands below are for Linux and macOS. On Windows, run the PowerShell scripts of the same
+names from `scripts\ps1`, for example `.\startNspContainer.ps1`. If PowerShell does not run them,
+allow local scripts for your user with
+`Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned`.
+
+1. **Get the code.**
+
+   ```bash
+   git clone https://github.com/KarolChlasta/nsp-code.git
+   cd nsp-code
+   ```
+
+2. **Configure NSP.** Copy the template and fill in the copy:
+
+   ```bash
+   cp config.nsp.example config.nsp
+   ```
+
+   | Setting | Value |
+   |---|---|
+   | `nsp_s3_bucket` | the name of your S3 bucket, for example `my-lab-nsp` |
+   | `nsp_region` | the AWS Region of the bucket, for example `eu-west-1` |
+   | `nsp_aws_access_key_id`, `nsp_aws_secret_access_key` | the access key the container uses for the bucket |
+   | `nsp_scientist_name`, `nsp_scientist_surname`, `nsp_scientist_email`, `nsp_project_info` | recorded with every experiment |
+
+   `config.nsp` is listed in `.gitignore`, so it stays on your computer. Give the container a key
+   whose permissions are limited to the NSP bucket. The scripts on your computer use the AWS CLI
+   with your own credentials, for example from `aws configure`.
+
+3. **Load the models into your bucket.** This clones nsp-model and copies the models to
+   `models/genesis/` in the bucket:
+
+   ```bash
+   cd scripts/sh
+   ./loadModels.sh
+   ```
+
+   On Windows, which has no `loadModels.ps1`, run the same two steps in PowerShell:
+
+   ```powershell
+   git clone https://github.com/KarolChlasta/nsp-model.git
+   aws s3 cp nsp-model s3://my-lab-nsp/models/genesis --recursive --exclude "*.md" --exclude ".*"
+   ```
+
+4. **Start an NSP container.**
+
+   ```bash
+   ./pullNspImage.sh
+   ./startNspContainer.sh &
+   ```
+
+5. **Run the sample simulations.** Three runs of RetNet40 with the input patterns `0`, `A` and
+   `1` check the whole pipeline; their results are copied into the current folder:
+
+   ```bash
+   ./runSampleSim.sh
+   ```
+
+Every script shows its options with `-h`.
+
+## Running simulations
+
+### The queue format
+
+A queue file has one simulation per line, ending with a semicolon:
+
+```text
+runSim.sh --simulator genesis --modelName RetNet40 --simSuffix First-Local-e1 --simDesc RetNet40 --simTimeStepInSec 0.00005 --simTime 1 --columnDepth 25 --synapticProbability 0.1 --retX 5 --retY 8 --parallelMode 0 --numNodes 1 --modelInput A;
 runSim.sh --simulator pgenesis --modelName 2neurons --simSuffix First-Local-e4 --simDesc 2neurons --simTimeStepInSec 0.00005 --simTime 1 --parallelMode 1 --numNodes 3;
-
-
-```
-- To load local NSP queue on the running container with experiments input file 
-  - Linux
-  ```
-  ./runSimLocally.sh -f localNspQueue.nsp
-  ```
-  - Windows
-  ```
-  .\runSimLocally.ps1 -f localNspQueue.nsp
-  ```
-
-- List your last 10 experiments in NSP's central storage service (AWS S3):
-  - Linux
-  ```
-  ./listSim.sh -n 10
-  - Windows
-  ```
-  .\listSim.ps1 -n 10
-  ```
-- Download your simulation from NSP's central storage service (AWS S3)
-  - Linux
-  ```
-  ./downloadSim.sh --uri s3://your-bucket/experiments/2022-11-29-111703_RetNet40_5x8_50_0_1_AWS-Docker
-  ```
-  - Windows
-  ```
-  .\downloadSim.ps1 -uri s3://your-bucket/experiments/2022-11-29-003729_RetNet40_5x8_75_0_1_AWS-Docker
-  ```
-- When all the experiments have finished executiing stop the NSP container:
-  - Linux
-  ```
-  ./stopNspContainer.sh
-  ```
-  - Windows
-  ```
-  .\stopNspContainer.ps1
-  ```
-- To load remote NSP queue with experiments input sample file: 
-  - Linux
-  ```
-  ./runSimRemotely.sh -f '..\..\nsp-queues\remoteNspQueue.nsp'
-  ```
-  - Windows
-  ```
-  .\runSimRemotely.ps1 -f '..\..\nsp-queues\remoteNspQueue.nsp'
-  ```
-### Simulation Monitoring
-- To see the progress of your currrent simulation, on the latest running container execute:
-  - Linux
-  ```
-  ./showSimStatus.sh
-  ```
-  - Windows
-  ```
-  .\showSimStatus.ps1
-  ```
-- To see the console logs from the processing of your **remote simulation queue**, on the latest running container (nsp_genesis by default) execute:
-  - Linux
-  ```
-  ./showNspContainerLogs.sh
-  ```
-  - Windows
-  ```
-  .\showNspContainerLogs.ps1
-  ```
-- In case of any troubleshooting needed, you can log into to the container via the script:
-  - Linux
-  ```
-  ./loginNspContainer.sh
-  ```
-  - Windows
-  ```
-  .\loginNspContainer.ps1
-  ```
-
-### Development (Linux)
-By default NSP uses cybernetic models downloaded from the NSP's central storage service (the AWS S3 bucket set as nsp_s3_bucket in config.nsp).
-
-- In case of implementing new features to the models, load the models from nsp-model repository into NSP's defined central storage service (AWS S3):
- ```
- ./loadModels.sh
- ```
-
-- In case of implementing changes to the NSP itself, build your new Docker image from nsp-code:
-```
-./buildNspImage.sh --tag dev --branch main
-```
-- Push your updated NSP Docker image into the repository:
-```
-./pushNspImage.sh --tag dev 
-```
-- Perform NSP your unit/regression testing:
-```
-./runUnitTest.sh
 ```
 
-### Contributors
-* Paweł Sochaczewski (psochaczewski at wp.pl)
-* Karol Chlasta (karol at chlasta.pl)
+| Option | Meaning |
+|---|---|
+| `--simulator` | `genesis`, or `pgenesis` for parallel models |
+| `--modelName` | a model in the bucket, such as `RetNet40` |
+| `--simSuffix`, `--simDesc` | a suffix of the experiment's name and a short description |
+| `--simTimeStepInSec`, `--simTime` | the time step and the simulated time, in seconds |
+| `--columnDepth` | the depth of the column of neurons |
+| `--synapticProbability` | the probability of a synapse between two neurons |
+| `--retX`, `--retY` | the size of the retina |
+| `--parallelMode`, `--numNodes` | `0` runs GENESIS; `1` runs PGENESIS on the given number of nodes |
+| `--modelInput` | the input pattern, such as `0`, `1` or `A` |
 
-### Version History
-* 1.0  - Initial version with both Bash and PowerShell scripts for GENESIS and PGENESIS only. Uses AWS S3 as a central cloud storage service for the pipeline.
+NSP puts these values into the model wherever it refers to them as `$simTime$`, `$retX$` and so
+on. The folder `nsp-queues` holds sample queues.
+
+### On your computer
+
+Put your simulations in a queue file and give it to the running container:
+
+```bash
+./runSimLocally.sh -f ../../nsp-queues/localNspQueue.nsp
+```
+
+### In the cloud
+
+Upload a queue to the remote queue in S3. Every running NSP container, local or in Amazon ECS,
+takes the next simulation from it:
+
+```bash
+./runSimRemotely.sh -f ../../nsp-queues/remoteNspQueue.nsp
+./showNspQueue.sh --remote
+```
+
+### Results
+
+```bash
+./listSim.sh -n 10
+./downloadSim.sh --uri s3://my-lab-nsp/experiments/2022-11-29-111703_RetNet40_5x8_50_0_1_AWS-Docker
+```
+
+An experiment's name gives the date and time it started, the model and its main parameters, and
+the suffix. When all simulations have finished, stop the container with `./stopNspContainer.sh`.
+
+## Scripts
+
+| Script | Purpose |
+|---|---|
+| `pullNspImage` | download the NSP image (`1.0.1` by default) |
+| `startNspContainer`, `stopNspContainer` | start an NSP container, or stop and remove it |
+| `loadModels` | copy the models of nsp-model into the bucket |
+| `listModels` | list the models in the bucket |
+| `runSampleSim` | run the three sample simulations and download their results |
+| `runSimLocally` | run a queue file in the latest NSP container |
+| `runSimRemotely` | upload a queue file as the remote queue |
+| `showNspQueue` | show the local queue of a container, or the remote queue with `--remote` |
+| `showSimStatus` | show the progress of the current simulation |
+| `listSim`, `downloadSim` | list the latest experiments, and download one |
+| `showNspContainers`, `showNspContainerLogs`, `loginNspContainer` | list NSP containers, show a container's output, open a shell in it |
+| `buildNspImage`, `pushNspImage` | build and publish NSP images (Bash only) |
+| `deleteNSPImages` | remove the NSP images from your computer (`deleteNspImages.ps1` on Windows) |
+
+## Building the image
+
+The image of v1.0.1 is the image cited in the paper with the scripts of this release. To build it
+yourself, from the root of the repository:
+
+```bash
+docker build -f nsp-server/Dockerfile.1.0.1 -t karolchlasta/genesis-sim:local nsp-server
+cd scripts/sh
+./startNspContainer.sh --tag local &
+```
+
+`pushNspImage.sh` publishes images under any tag except `prod`, which stays as cited in the paper.
+
+## Authors
+
+- Karol Chlasta (karol at chlasta.pl)
+- Paweł Sochaczewski (psochaczewski at wp.pl)
+
+## Licence
+
+GNU General Public License, version 2. See [LICENSE.md](LICENSE.md).
