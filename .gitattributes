@@ -1,0 +1,5 @@
+# Shell scripts and Dockerfiles run on Linux and need Unix line endings in
+# every checkout, including one made on Windows.
+*.sh          text eol=lf
+Dockerfile    text eol=lf
+Dockerfile.*  text eol=lf
