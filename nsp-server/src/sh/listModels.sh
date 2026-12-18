@@ -1,6 +1,12 @@
-#!/bin/bash
-# show list of mod from s3
+#!/usr/bin/env bash
+# listModels.sh: list the models in the model store.
 
+NSP_SH_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+# shellcheck source=nspStorage.sh
+source "$NSP_SH_DIR/nspStorage.sh"
 
-for f in `aws s3 ls s3://nsp-project/models/genesis/| awk '{print $2}'| sed 's/\///g' `; do echo "$f"; done
-
+if ! nsp_storage_init; then
+    echo "listModels.sh: $NSP_STORAGE_ERROR" >&2
+    exit 1
+fi
+nsp_model_list

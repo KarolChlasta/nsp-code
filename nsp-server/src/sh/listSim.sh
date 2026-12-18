@@ -1,49 +1,45 @@
-#!/bin/bash
-# show list of experiments from s3
-#x=`aws s3 ls s3://nsp-project/experiments/`
-#echo $x| sed  's/PRE/\<\/br\>/g'
+#!/usr/bin/env bash
+# listSim.sh [-n NUMBER]: list the last experiments and whether each has results.
 
-# Set default values for parameters
+NSP_SH_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+# shellcheck source=nspStorage.sh
+source "$NSP_SH_DIR/nspStorage.sh"
 
-all="all$$.txt"
-results="finished"
 n=10
-
-# Process command line arguments
-while [[ $# -gt 0 ]]
-do
-key="$1"
-
-case $key in
-    -n)
-    n="$2"
-    shift # past argument
-    shift # past value
-    ;;
-    -h|--help)
-    echo "Usage:./"`basename $0`" [-n]"
-    echo "Show simulations from S3."
-    echo " -u, --uri: uri path to s3 simulation name like s3://nsp-project/experiments/2022-11-29-003729_RetNet40_5x8_75_0_1_AWS-Docker/ "
-    echo " -h, --help: show this help message"
-    exit 0
-    ;;
-    *)    # unknown option
-    shift # past argument
-    ;;
-esac
+while (( $# > 0 )); do
+    case $1 in
+        -n)
+            if (( $# < 2 )); then
+                echo "listSim.sh: -n needs a positive number" >&2
+                exit 1
+            fi
+            n=$2
+            shift 2
+            ;;
+        -h | --help)
+            echo "Usage: listSim.sh [-n NUMBER]"
+            echo "List the last NUMBER experiments (default 10), oldest first, as finished or not completed."
+            exit 0
+            ;;
+        *)
+            echo "listSim.sh: unknown argument $1" >&2
+            exit 1
+            ;;
+    esac
 done
-
-aws s3 ls s3://nsp-project/experiments/ | awk '{print $2}'| sed 's/\///g' > $all
-
-for f in `tail -n $n $all `; do
-res=$(aws s3 ls "s3://nsp-project/experiments/$f/results" | awk '{print $2}')
-
-if [[ $res == "results/" ]]; then
-  echo "$f: finished"
-else
-  echo "$f: not completed"
+if [[ ! $n =~ ^[123456789][0123456789]*$ ]]; then
+    echo "listSim.sh: -n needs a positive number" >&2
+    exit 1
+fi
+if ! nsp_storage_init; then
+    echo "listSim.sh: $NSP_STORAGE_ERROR" >&2
+    exit 1
 fi
 
+nsp_storage_list_folders experiments | tail -n "$n" | while IFS= read -r id; do
+    if nsp_storage_list_folders "experiments/$id" | grep -qx results; then
+        echo "$id: finished"
+    else
+        echo "$id: not completed"
+    fi
 done
-
-rm $all
