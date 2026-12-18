@@ -4,4 +4,4 @@
 *.bash      text eol=lf
 *.bats      text eol=lf
 Dockerfile  text eol=lf
-tests/stubs/* text eol=lf
+tests/stubs/** text eol=lf

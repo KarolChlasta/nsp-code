@@ -1,40 +1,25 @@
+#!/usr/bin/env bash
+# stopNspContainer.sh: stop an NSP container and remove it.
+source "$(dirname "${BASH_SOURCE[0]}")/nspHost.sh"
 
-#!/bin/bash
-# script that stop NSP container
-
-
- 
-# Set default values for parameters
-containerName=`docker ps -l -q --filter name=nsp_genesis `
-
-# Process command line arguments
-while [[ $# -gt 0 ]]
-do
-key="$1"
-
-case $key in
-    -c|--container)
-    containerName="$2"
-    shift # past argument
-    shift # past value
-    ;;
-    -h|--help)
-    echo "Usage: ./runUnitTest.sh [-c CONTAINER_NAME]"
-    echo "Stop and delete NSP container."
-    echo " -c, --container CONTAINER_NAME: name of the container on wich to start unit test default latest container"
+usage() {
+    echo "Usage: stopNspContainer.sh [-c CONTAINER]"
+    echo "Stop an NSP container and remove it."
+    echo " -c, --container CONTAINER: name or id of the container (default: the newest running NSP container)"
     echo " -h, --help: show this help message"
-    exit 0
-    ;;
-    *)    # unknown option
-    shift # past argument
-    ;;
-esac
+}
+
+container=
+while (( $# > 0 )); do
+    case $1 in
+        -c | --container) nsp_need_value "$1" $#; container=$2; shift 2 ;;
+        -h | --help) usage; exit 0 ;;
+        *) usage >&2; exit 1 ;;
+    esac
 done
 
-# Use parameters in script
-echo "container name: $containerName"
-
-
-docker stop $containerName
-docker rm  $containerName
-echo "NSP container $containerName was deleted."
+container=$(nsp_container "$container") || exit 1
+docker stop "$container" > /dev/null || exit 1
+# Containers started with --rm are removed when they stop.
+docker rm "$container" > /dev/null 2>&1 || true
+echo "NSP container $container stopped and removed."

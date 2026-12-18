@@ -1,36 +1,39 @@
+#!/usr/bin/env bash
+# downloadSim.sh: get the files of an experiment into the data folder.
+source "$(dirname "${BASH_SOURCE[0]}")/nspHost.sh"
 
-#!/bin/bash
-# download files from simulation from s3
-
- 
-# Set default values for parameters
-
-# Process command line arguments
-while [[ $# -gt 0 ]]
-do
-key="$1"
-
-case $key in
-    -u|--uri)
-    experimentS3URI="$2"
-    shift # past argument
-    shift # past value
-    ;;
-    -h|--help)
-    echo "Usage: ./downloadSim.sh [ -u URI]"
-    echo "Download simulation from S3."
-    echo " -u, --uri: uri path to s3 simulation name like s3://nsp-project/experiments/2022-11-29-003729_RetNet40_5x8_75_0_1_AWS-Docker/ "
+usage() {
+    echo "Usage: downloadSim.sh -u EXPERIMENT [-c CONTAINER] [-d DATA_DIR]"
+    echo "Show where the files of an experiment are. In s3 mode, copy them from S3 first."
+    echo " -u, --uri EXPERIMENT: the experiment as runSim.sh printed it: experiments/<id>, its S3 URI, or its id"
+    echo " -c, --container CONTAINER: name or id of the container, for s3 mode (default: the newest running NSP container)"
+    echo " -d, --data DIR: the data folder of the container (default: nsp-data in the repository root)"
     echo " -h, --help: show this help message"
-    exit 0
-    ;;
-    *)    # unknown option
-    shift # past argument
-    ;;
-esac
+}
+
+experiment=
+container=
+data=$NSP_DEFAULT_DATA_DIR
+while (( $# > 0 )); do
+    case $1 in
+        -u | --uri) nsp_need_value "$1" $#; experiment=$2; shift 2 ;;
+        -c | --container) nsp_need_value "$1" $#; container=$2; shift 2 ;;
+        -d | --data) nsp_need_value "$1" $#; data=$2; shift 2 ;;
+        -h | --help) usage; exit 0 ;;
+        *) usage >&2; exit 1 ;;
+    esac
 done
 
-experimentName=`basename $experimentS3URI`
-mkdir $experimentName
-cd $experimentName
-aws s3 sync  ${experimentS3URI} .
+nsp_config_load
+[[ -n $experiment ]] || { usage >&2; exit 1; }
+id=$(nsp_experiment_id "$experiment") || exit 1
+storage=$(nsp_storage_mode) || exit 1
 
+if [[ $storage == s3 ]]; then
+    container=$(nsp_container "$container") || exit 1
+    docker exec "$container" mkdir -p /nsp/data/experiments || exit 1
+    docker exec -w /nsp/data/experiments "$container" downloadSimS3.sh -u "$experiment" || exit 1
+elif [[ ! -d $data/experiments/$id ]]; then
+    nsp_fail "experiment $id not found in $data/experiments"
+fi
+echo "Experiment files: $data/experiments/$id"

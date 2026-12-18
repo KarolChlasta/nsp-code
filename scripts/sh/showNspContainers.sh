@@ -1,31 +1,18 @@
+#!/usr/bin/env bash
+# showNspContainers.sh: list the NSP containers.
+source "$(dirname "${BASH_SOURCE[0]}")/nspHost.sh"
 
-#!/bin/bash
-# Show running and stopped NSP containers
-
-
- 
-# Set default values for parameters
-
-# Process command line arguments
-while [[ $# -gt 0 ]]
-do
-key="$1"
-
-case $key in
-    -h|--help)
-    echo "Usage: ./showNspContainers.sh"
-    echo "Show running and stopped NSP containers."
-    echo " -h, --help: show this help message"
-    exit 0
-    ;;
-    *)    # unknown option
-    shift # past argument
-    ;;
+case ${1:-} in
+    '') ;;
+    -h | --help)
+        echo "Usage: showNspContainers.sh"
+        echo "List the running and the stopped NSP containers."
+        exit 0
+        ;;
+    *) echo "Usage: showNspContainers.sh" >&2; exit 1 ;;
 esac
-done
 
-# Use parameters in script
 echo "Running containers:"
-docker ps --filter name=nsp_genesis
+docker ps --filter "name=$NSP_CONTAINER_BASE"
 echo "Stopped containers:"
-docker ps -a --filter name=nsp_genesis 
+docker ps --filter "name=$NSP_CONTAINER_BASE" --filter status=exited

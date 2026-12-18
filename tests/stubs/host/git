@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Test stub for git used by the host script tests. Appends every call as one
+# line to $NSP_TEST_GIT_CALLS. "git clone ... URL DIR" creates DIR/.git.
+printf '%s\n' "$*" >> "$NSP_TEST_GIT_CALLS"
+if [[ $1 == clone ]]; then
+    mkdir -p "${!#}/.git"
+fi

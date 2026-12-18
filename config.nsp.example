@@ -1,7 +1,25 @@
-nsp_aws_access_key_id=XXXXXXXXX
-nsp_aws_secret_access_key=YYYYYYYYY
+# NSP settings. Copy this file to config.nsp in the same folder and edit the
+# copy. The file holds no secrets: in s3 mode the AWS credentials come from an
+# AWS profile or the standard AWS credential chain.
+#
+# Lines are KEY=VALUE, without quotes; lines starting with # are comments.
+
+# Storage: local keeps the results in nsp-data on this computer and reads the
+# models from nsp-model; s3 keeps the models, the results and the remote queue
+# in an S3 bucket.
+nsp_storage=local
+
+# For s3 mode: the bucket (required), a key prefix inside it (optional), the
+# region, and a profile from ~/.aws/config (optional).
+nsp_s3_bucket=
+nsp_s3_prefix=
 nsp_region=eu-west-1
+nsp_aws_profile=
+
+# 1 prints debugging messages.
 nsp_debug=0
+
+# Recorded with the experiments.
 nsp_scientist_name=unknown
 nsp_scientist_surname=unknown
 nsp_scientist_email=unknown@unknown.com

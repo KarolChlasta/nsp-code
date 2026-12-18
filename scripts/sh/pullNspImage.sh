@@ -1,36 +1,22 @@
+#!/usr/bin/env bash
+# pullNspImage.sh: download the NSP image.
+source "$(dirname "${BASH_SOURCE[0]}")/nspHost.sh"
 
-#!/bin/bash
-# script that pull image with the tag from parameters to remote docker repository
-
-# Set default values for parameters
-tag=prod
-
-# Process command line arguments
-while [[ $# -gt 0 ]]
-do
-key="$1"
-
-case $key in
-    -t|--tag)
-    tag="$2"
-    shift # past argument
-    shift # past value
-    ;;
-    -h|--help)
-    echo "Usage: ./pullNspImage.sh [-t TAG]"
-    echo "Pull docker image from the Docker repository.."
-    echo " -t, --tag TAG: tag of an image to download (prod, test or dev, default: prod)"
+usage() {
+    echo "Usage: pullNspImage.sh [-t TAG]"
+    echo "Download the image karolchlasta/genesis-sim:TAG."
+    echo " -t, --tag TAG: image tag (default: $NSP_DEFAULT_TAG; the image of NSP 1.0 is prod)"
     echo " -h, --help: show this help message"
-    exit 0
-    ;;
-    *)    # unknown option
-    shift # past argument
-    ;;
-esac
+}
+
+tag=$NSP_DEFAULT_TAG
+while (( $# > 0 )); do
+    case $1 in
+        -t | --tag) nsp_need_value "$1" $#; tag=$2; shift 2 ;;
+        -h | --help) usage; exit 0 ;;
+        *) usage >&2; exit 1 ;;
+    esac
 done
 
-# Use parameters in script
-echo "tag: $tag"
-
-docker pull karolchlasta/genesis-sim:${tag}
-
+image=$(nsp_image "$tag") || exit 1
+docker pull "$image"

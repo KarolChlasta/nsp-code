@@ -1,35 +1,22 @@
-#!/bin/bash
-# login to the latest NSP container
+#!/usr/bin/env bash
+# loginNspContainer.sh: open a shell in an NSP container.
+source "$(dirname "${BASH_SOURCE[0]}")/nspHost.sh"
 
-# Set default values for parameters
-# container_name or container_id works the same hear
-containerName=`docker ps -l -q --filter name=nsp_genesis`
-
-# Process command line arguments
-while [[ $# -gt 0 ]]
-do
-key="$1"
-
-case $key in
-    -c|--container)
-    containerName="$2"
-    shift # past argument
-    shift # past value
-    ;;
-    -h|--help)
-    echo "Usage: ./loginNspContainer.sh [-c CONTAINER_NAME]"
-    echo "login to latest container or to particular container."
-    echo " -c, --container CONTAINER_NAME: container name to login"
+usage() {
+    echo "Usage: loginNspContainer.sh [-c CONTAINER]"
+    echo "Open a shell in an NSP container."
+    echo " -c, --container CONTAINER: name or id of the container (default: the newest running NSP container)"
     echo " -h, --help: show this help message"
-    exit 0
-    ;;
-    *)    # unknown option
-    shift # past argument
-    ;;
-esac
+}
+
+container=
+while (( $# > 0 )); do
+    case $1 in
+        -c | --container) nsp_need_value "$1" $#; container=$2; shift 2 ;;
+        -h | --help) usage; exit 0 ;;
+        *) usage >&2; exit 1 ;;
+    esac
 done
 
-# Use parameters in script
-echo "containerName: $containerName"
-
-docker exec -it $containerName bash
+container=$(nsp_container "$container") || exit 1
+docker exec -it "$container" bash

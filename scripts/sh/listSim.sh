@@ -1,37 +1,26 @@
-#!/bin/bash
-# show list of experiments from s3
+#!/usr/bin/env bash
+# listSim.sh: list the latest experiments and whether each has results.
+source "$(dirname "${BASH_SOURCE[0]}")/nspHost.sh"
 
- 
-# Set default values for parameters
-container=`docker ps -l -q --filter name=nsp_genesis`
-n=10
-# Process command line arguments
-while [[ $# -gt 0 ]]
-do
-key="$1"
-
-case $key in
-    -c|--container)
-    container="$2"
-    shift # past argument
-    shift # past value
-    ;;
-    -n)
-    n="$2"
-    shift # past argument
-    shift # past value
-    -h|--help)
-    echo "Usage: ./listSim.sh [-n NUM]"
-    echo "Show Experiments from S3."
-    echo " -c, --container CONTAINER_NAME: name of the container on wich to show experiments (default latest container)"
-    echo " -n NUM: Output the last NUM experiments, instead of the last 10"
+usage() {
+    echo "Usage: listSim.sh [-c CONTAINER] [-n NUMBER]"
+    echo "List the latest experiments in storage."
+    echo " -c, --container CONTAINER: name or id of the container (default: the newest running NSP container)"
+    echo " -n NUMBER: how many experiments to list (default: 10)"
     echo " -h, --help: show this help message"
-    exit 0
-    ;;
-    *)    # unknown option
-    shift # past argument
-    ;;
-esac
+}
+
+container=
+n=10
+while (( $# > 0 )); do
+    case $1 in
+        -c | --container) nsp_need_value "$1" $#; container=$2; shift 2 ;;
+        -n) nsp_need_value "$1" $#; n=$2; shift 2 ;;
+        -h | --help) usage; exit 0 ;;
+        *) usage >&2; exit 1 ;;
+    esac
 done
 
-docker exec $container bash -c " /usr/local/nsp-server/src/sh/listSim.sh -n $n"
+nsp_check_count "$n" -n
+container=$(nsp_container "$container") || exit 1
+docker exec "$container" listSim.sh -n "$n"

@@ -1,44 +1,40 @@
+#!/usr/bin/env bash
+# runSampleSim.sh: run the three sample simulations and show where their results are.
+source "$(dirname "${BASH_SOURCE[0]}")/nspHost.sh"
 
- 
-# Set default values for parameters
-container=`docker ps -l -q --filter name=nsp_genesis`
-
-# Process command line arguments
-while [[ $# -gt 0 ]]
-do
-key="$1"
-
-case $key in
-    -c|--container)
-    container="$2"
-    shift # past argument
-    shift # past value
-    ;;
-    -h|--help)
-    echo "Usage: ./runSampleSim.sh [-c CONTAINER_NAME]"
-    echo "Build docker image from the code."
-    echo " -c, --container CONTAINER_NAME: name of the container on wich to start sample experiments (default latest NSP container)"
+usage() {
+    echo "Usage: runSampleSim.sh [-c CONTAINER] [-d DATA_DIR]"
+    echo "Run the three sample RetNet40 simulations in an NSP container, one after another,"
+    echo "and show where their results are (in s3 mode, after copying them from S3)."
+    echo " -c, --container CONTAINER: name or id of the container (default: the newest running NSP container)"
+    echo " -d, --data DIR: the data folder of the container (default: nsp-data in the repository root)"
     echo " -h, --help: show this help message"
-    exit 0
-    ;;
-    *)    # unknown option
-    shift # past argument
-    ;;
-esac
+}
+
+container=
+data=$NSP_DEFAULT_DATA_DIR
+while (( $# > 0 )); do
+    case $1 in
+        -c | --container) nsp_need_value "$1" $#; container=$2; shift 2 ;;
+        -d | --data) nsp_need_value "$1" $#; data=$2; shift 2 ;;
+        -h | --help) usage; exit 0 ;;
+        *) usage >&2; exit 1 ;;
+    esac
 done
 
-# Use parameters in script
-echo "NSP container: $container"
+nsp_config_load
+container=$(nsp_container "$container") || exit 1
+here=$(dirname "${BASH_SOURCE[0]}")
+log=$(mktemp)
+trap 'rm -f "$log"' EXIT
 
- docker exec $container bash -c '  /usr/local/nsp-server/src/sh/runSim.sh --simulator genesis --modelName RetNet40 --simSuffix Docker-sample-1  --simDesc RetNet40 --simTimeStepInSec 0.00005 --simTime 1 --columnDepth 25 --synapticProbability 0.1 --retX 5 --retY 8 --parallelMode 0 --numNodes 1 --modelInput 0 ' | tee sampleExp1.log
-
- docker exec $container bash -c '  /usr/local/nsp-server/src/sh/runSim.sh --simulator genesis --modelName RetNet40 --simSuffix Docker-sample-2  --simDesc RetNet40 --simTimeStepInSec 0.00005 --simTime 1 --columnDepth 25 --synapticProbability 0.1 --retX 5 --retY 8 --parallelMode 0 --numNodes 1 --modelInput A ' | tee sampleExp2.log
- 
- docker exec $container bash -c '  /usr/local/nsp-server/src/sh/runSim.sh --simulator genesis --modelName RetNet40 --simSuffix Docker-sample-3  --simDesc RetNet40 --simTimeStepInSec 0.00005 --simTime 1 --columnDepth 25 --synapticProbability 0.1 --retX 5 --retY 8 --parallelMode 0 --numNodes 1 --modelInput 1 ' | tee sampleExp3.log
- 
-s3uri=`tail -n 1 sampleExp1.log`
-./downloadSim.sh --uri $s3uri
-s3uri=`tail -n 1 sampleExp2.log`
-./downloadSim.sh --uri $s3uri
-s3uri=`tail -n 1 sampleExp3.log`
-./downloadSim.sh --uri $s3uri
+n=0
+for input in 0 A 1; do
+    n=$(( n + 1 ))
+    docker exec -w /nsp/work "$container" runSim.sh --simulator genesis --modelName RetNet40 \
+        --simSuffix "Docker-sample-$n" --simDesc RetNet40 --simTimeStepInSec 0.00005 --simTime 1 \
+        --columnDepth 25 --synapticProbability 0.1 --retX 5 --retY 8 --parallelMode 0 \
+        --numNodes 1 --modelInput "$input" | tee "$log"
+    experiment=$(tail -n 1 "$log")
+    "$here/downloadSim.sh" -c "$container" -d "$data" -u "$experiment" || exit 1
+done

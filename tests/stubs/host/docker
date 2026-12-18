@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Test stub for the docker CLI used by the host script tests. Appends every call
+# as one line to $NSP_TEST_DOCKER_CALLS, and what it reads on standard input for
+# "exec -i" to $NSP_TEST_DOCKER_STDIN. Answers:
+#   docker ps -q ...          prints $NSP_TEST_CONTAINER, if set
+#   docker images ... -q      prints $NSP_TEST_IMAGES, if set
+#   docker exec ... runSim.sh prints a run that ends with experiments/<suffix>
+# Every other call prints nothing. $NSP_TEST_DOCKER_FAIL, when set, is the exit
+# status of every call.
+printf '%s\n' "$*" >> "$NSP_TEST_DOCKER_CALLS"
+case $1 in
+    ps) [[ -n ${NSP_TEST_CONTAINER:-} ]] && printf '%s\n' "$NSP_TEST_CONTAINER" ;;
+    images) [[ -n ${NSP_TEST_IMAGES:-} ]] && printf '%s\n' $NSP_TEST_IMAGES ;;
+    exec)
+        shift
+        while [[ $1 == -* ]]; do
+            case $1 in
+                -i) cat >> "$NSP_TEST_DOCKER_STDIN"; shift ;;
+                -it) shift ;;
+                -w) shift 2 ;;
+                *) shift ;;
+            esac
+        done
+        shift
+        if [[ ${1:-} == runSim.sh ]]; then
+            suffix=
+            while (( $# > 1 )); do
+                [[ $1 == --simSuffix ]] && suffix=$2
+                shift
+            done
+            echo "NSP> Experiment finished."
+            echo "experiments/2026-12-18-120000_RetNet40_$suffix"
+        fi
+        ;;
+esac
+exit "${NSP_TEST_DOCKER_FAIL:-0}"

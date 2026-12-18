@@ -1,69 +1,34 @@
-#!/bin/bash
-# Show running and stopped NSP containers
+#!/usr/bin/env bash
+# showNspQueue.sh: show the local queue of an NSP container, or the remote queue.
+source "$(dirname "${BASH_SOURCE[0]}")/nspHost.sh"
 
-
-
-# Set default values for parameters
-local=1
-remote=0
-tmpFile="queue${PID}.tmp"
-# Process command line arguments
-while [[ $# -gt 0 ]]
-do
-key="$1"
-
-case $key in
-    -l|--local)
-      shift # past argument
-    ;;
-    -r|--remote)
-    local=0
-    remote=1
-      shift # past argument
-    ;;
-    -c|--container)
-    container="$2"
-    shift # past argument
-    shift # past value
-    ;;
-
-    -h|--help)
-    echo "Usage: ./showNspQueue.sh  [-l] [-r] [-c CONTAINER_NAME]"
-    echo "Show local NSP Queue on latest run container or remote NSP queue in AWS (default local)."
-    echo " -c CONTAINER_NAME: specifies the name or ID of the container to be acted upon"
+usage() {
+    echo "Usage: showNspQueue.sh [-l | -r] [-c CONTAINER]"
+    echo "Show the local queue of an NSP container (default), or the remote queue in S3."
+    echo " -l, --local: the local queue of the container"
+    echo " -r, --remote: the remote queue in S3; needs nsp_storage=s3"
+    echo " -c, --container CONTAINER: name or id of the container (default: the newest running NSP container)"
     echo " -h, --help: show this help message"
-    exit 0
-    ;;
-    *)    # unknown option
-    shift # past argument
-    ;;
-esac
+}
+
+container=
+remote=0
+while (( $# > 0 )); do
+    case $1 in
+        -l | --local) remote=0; shift ;;
+        -r | --remote) remote=1; shift ;;
+        -c | --container) nsp_need_value "$1" $#; container=$2; shift 2 ;;
+        -h | --help) usage; exit 0 ;;
+        *) usage >&2; exit 1 ;;
+    esac
 done
 
-echo "local: $local"
-echo "remote: $remote"
-echo "container: $container"
-
-if [[ "$local" -eq 1 ]]; then
-    if [  -n $container ]; then
-     container=$(docker ps -l -q --filter name=nsp_genesis)
-    fi
-   echo "Container: $container"
-   docker cp  ${container}:/usr/local/nsp-server/localSimulationQueue.nsp $tmpFile
+if (( remote )); then
+    nsp_config_load
+    nsp_require_s3
+    container=$(nsp_container "$container") || exit 1
+    docker exec "$container" showQueue.sh --remote
 else
-   aws s3  cp  s3://nsp-project/requests/remoteSimulationQueue.nsp $tmpFile
-fi
-# if file exists
-if test -f "$tmpFile"; then
-
-  fs=`du -b $tmpFile| awk '{print $1}'`
-  #echo $fs
-  if [ $fs -lt 5 ]; then
-    echo "empty simulation queue."
-  else
-    cat $tmpFile
-  fi
-  rm $tmpFile
-else
- echo "Empty simulation queue."
+    container=$(nsp_container "$container") || exit 1
+    docker exec -w /nsp/work "$container" showQueue.sh
 fi

@@ -1,68 +1,22 @@
-#!/bin/bash
+#!/usr/bin/env bash
+# buildNspImage.sh: build the NSP image from this checkout.
+source "$(dirname "${BASH_SOURCE[0]}")/nspHost.sh"
 
-# Set default values for parameters
-tag=prod
-branch=main
-logName="docker_build$$.log"
-logFolder='docker_builds_logs'
-logPath="$HOME/$logFolder/$logName"
-srcDockerImageFolder='nsp-server'
+usage() {
+    echo "Usage: buildNspImage.sh [-t TAG]"
+    echo "Build the image karolchlasta/genesis-sim:TAG from nsp-server in this checkout."
+    echo " -t, --tag TAG: image tag (default: local); run it with startNspContainer.sh -t TAG"
+    echo " -h, --help: show this help message"
+}
 
-# Process command line arguments
-while [[ $# -gt 0 ]]
-do
-key="$1"
-
-case $key in
-    -t|--tag)
-    tag="$2"
-    shift # past argument
-    shift # past value
-    ;;
-    -b|--branch)
-    branch="$2"
-    shift # past argument
-    shift # past value
-    ;;
-    -h|--help)
-    echo "Usage: ./"`basename $0`" [-t tag] [-b BRANCH]"
-    echo "Build docker image from the code."
-    echo " -t tag: tag for the image (prod, test or dev, default: prod)"
-    echo " -b branch: branch to use (main, test or devevelop, default: main)"
-    echo " -h: show this help message"
-    exit 0
-    ;;
-    *)    # unknown option
-    shift # past argument
-    ;;
-esac
+tag=local
+while (( $# > 0 )); do
+    case $1 in
+        -t | --tag) nsp_need_value "$1" $#; tag=$2; shift 2 ;;
+        -h | --help) usage; exit 0 ;;
+        *) usage >&2; exit 1 ;;
+    esac
 done
 
-# Use parameters in script
-echo "tag: $tag"
-echo "Branch: $branch"
-
-srcFolderName="nsp-code-${tag}"
-
-cd $HOME
-
-if [ ! -d "$srcFolderName" ]; then
-  mkdir "$srcFolderName"
-else
-  rm -rf "${srcFolderName}"
-fi
-
-
-if [ ! -d "$logFolder" ]; then
-  mkdir "$logFolder"
-fi
-
-touch "$logPath"
-
-git clone --recursive  https://karolchlasta@github.com/KarolChlasta/nsp-code.git -b $branch "${srcFolderName}"
-cd "${srcFolderName}/${srcDockerImageFolder}"
-#git clone --recursive  https://karolchlasta@github.com/KarolChlasta/nsp-model.git
-docker build -t karolchlasta/genesis-sim:${tag} .  | tee "$logPath"
-
-echo "log generated in $logPath file"
-ls -ltr "$logPath"
+image=$(nsp_image "$tag") || exit 1
+docker build -t "$image" "$NSP_ROOT/nsp-server"

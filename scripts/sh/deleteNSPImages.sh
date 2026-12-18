@@ -1,30 +1,20 @@
+#!/usr/bin/env bash
+# deleteNSPImages.sh: remove the NSP images from this computer.
+source "$(dirname "${BASH_SOURCE[0]}")/nspHost.sh"
 
-#!/bin/bash
-# script that stop NSP container
-
-
- 
-# Set default values for parameters
-
-# Process command line arguments
-while [[ $# -gt 0 ]]
-do
-key="$1"
-
-case $key in
-   -h|--help)
-    echo "Usage: ./deleteNspImages.sh "
-    echo "Delete all NSP images"
-    echo " -h, --help: show this help message"
-    exit 0
-    ;;
-    *)    # unknown option
-    shift # past argument
-    ;;
+case ${1:-} in
+    '') ;;
+    -h | --help)
+        echo "Usage: deleteNSPImages.sh"
+        echo "Remove every karolchlasta/genesis-sim image from this computer."
+        exit 0
+        ;;
+    *) echo "Usage: deleteNSPImages.sh" >&2; exit 1 ;;
 esac
-done
 
-# Use parameters in script
-
-
-docker images --filter reference='karolchlasta/genesis-sim' -q | docker rmi -f
+mapfile -t images < <(docker images --filter "reference=$NSP_IMAGE_REPO" -q | sort -u)
+if (( ${#images[@]} == 0 )); then
+    echo "No NSP images found."
+    exit 0
+fi
+docker rmi "${images[@]}"
