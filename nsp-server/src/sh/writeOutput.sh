@@ -1,3 +1,3 @@
 #!/bin/bash
-# write NSP echo with prompt
-echo "NSP> $@"
+# Print an NSP message.
+echo "NSP> $*"

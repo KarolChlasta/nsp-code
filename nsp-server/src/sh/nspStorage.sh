@@ -156,6 +156,7 @@ _nsp_storage_valid_key() {
 
 _nsp_storage_check_key() {
     if ! _nsp_storage_valid_key "$1"; then
+        # shellcheck disable=SC2034  # read by the scripts that source this file
         NSP_STORAGE_ERROR="'$1' is not a valid storage key"
         return 1
     fi

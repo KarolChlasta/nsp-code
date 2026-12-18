@@ -38,8 +38,8 @@ done
 #start_date="2022-01-01 12:00:00"
 #end_date="2022-01-03 12:00:00"
 
-echo $start_date
-echo $end_date
+echo "$start_date"
+echo "$end_date"
 
 # Convert the start and end dates to timestamps
 start_timestamp=$(date -d "$start_date" +%s)

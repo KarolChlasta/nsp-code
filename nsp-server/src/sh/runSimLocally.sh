@@ -28,6 +28,8 @@ usage() {
 }
 
 simulation_running() {
+    # ps rather than pgrep, so that finished (defunct) processes are skipped.
+    # shellcheck disable=SC2009
     ps -fe | grep -v grep | grep -v defunct | grep -q 'runSim\.sh'
 }
 

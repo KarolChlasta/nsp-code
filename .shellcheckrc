@@ -1,0 +1,5 @@
+# ShellCheck settings for every shell script in the repository.
+# The scripts source nspHost.sh, nspStorage.sh, nspQueue.sh and nspModel.sh from
+# paths computed at run time, which ShellCheck cannot follow (SC1091); those
+# files are checked on their own, like every other script.
+disable=SC1091

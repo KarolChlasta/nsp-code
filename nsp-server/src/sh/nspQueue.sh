@@ -112,6 +112,7 @@ nsp_queue_parse_args() {
 }
 
 _nsp_queue_reject() {
+    # shellcheck disable=SC2034  # read by the scripts that source this file
     NSP_QUEUE_ERROR=$1
     NSP_QUEUE_ARGS=()
     NSP_QUEUE_VALUES=()

@@ -12,7 +12,16 @@ model_repo=https://github.com/KarolChlasta/nsp-model.git
 model_commit=b4ae07316ba8040b6a1664b3ba8bab119d749020
 
 work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
+cleanup() {
+    # The container writes as uid 1000, which may not be the caller's uid: open
+    # up what it wrote so that the caller can remove it.
+    if [[ -d $work/data ]]; then
+        docker run --rm -v "$work/data:/nsp/data" --entrypoint chmod "$image" \
+            -R a+rwX /nsp/data > /dev/null 2>&1 || true
+    fi
+    rm -rf "$work"
+}
+trap cleanup EXIT
 git clone -q "$model_repo" "$work/models"
 git -C "$work/models" checkout -q "$model_commit"
 mkdir -m 777 "$work/data"
@@ -47,7 +56,7 @@ run_sim() {
         fail "$name: the simulator reported an error"
     fi
     grep -q "time = " "$dir"/results/*.out || fail "$name: the simulation did not run to its end"
-    printf '%s\n' "$out" | grep -q 'Simulation finished with exit status 0' \
+    grep -q 'Simulation finished with exit status 0' <<< "$out" \
         || fail "$name: the simulator did not exit with status 0"
     if grep -h -e 'not found' -e 'exiting improperly' "$dir"/results/*.err 2> /dev/null; then
         fail "$name: unexpected messages from the simulator"

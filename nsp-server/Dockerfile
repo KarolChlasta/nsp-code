@@ -8,12 +8,15 @@
 # SHA-256 below before anything is built from it, and the patches in patches/
 # are applied to it (each one describes its change).
 
-ARG UBUNTU=ubuntu:24.04@sha256:b70dd3c4c01054b2d52f59986b17a9b070612a0a8eee1bc8a8dde885bd120e18
+# Ubuntu 24.04, pinned by digest; Dependabot proposes updates of this line.
+FROM ubuntu:24.04@sha256:b70dd3c4c01054b2d52f59986b17a9b070612a0a8eee1bc8a8dde885bd120e18 AS base
 
 # ---------------------------------------------------------------------------
 # GENESIS and PGENESIS, built for the CPU with Open MPI
 # ---------------------------------------------------------------------------
-FROM ${UBUNTU} AS genesis
+FROM base AS genesis
+
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
 ARG GENESIS_VERSION=2.6.2
 ARG GENESIS_SHA256=217240c07b9d30f5fdef1ab89c362fc78dd0f68b0d575f26ed7d9ceb379e17a5
@@ -32,8 +35,8 @@ RUN curl -fsSL -o /tmp/genesis.tar.gz \
     && rm /tmp/genesis.tar.gz
 
 COPY patches/ /tmp/patches/
-RUN cd /opt/genesis \
-    && for p in /tmp/patches/*.patch; do patch -p1 --forward --no-backup-if-mismatch < "$p" || exit 1; done
+WORKDIR /opt/genesis
+RUN for p in /tmp/patches/*.patch; do patch -p1 --forward --no-backup-if-mismatch < "$p" || exit 1; done
 
 # GENESIS without X (nxgenesis), installed in its own tree. PGENESIS links the
 # CPU hines library under the name hineslib_cpu.o, as in
@@ -55,16 +58,17 @@ RUN sh regen_pgenesis_wrapper.sh && test -s bin/pgenesis && test -s startup/.nxp
 # Keep what runs: the binaries, the startup files, the scripts on SIMPATH and
 # the licences.
 RUN mkdir -p /out/genesis /out/pgenesis \
-    && cd /opt/genesis/genesis \
-    && cp -a nxgenesis .simrc .nxsimrc startup Scripts AUTHORS COPYRIGHT GPLicense LGPLicense /out/genesis/ \
-    && cd /opt/genesis/pgenesis \
     && cp -a bin startup /out/pgenesis/
+WORKDIR /opt/genesis/genesis
+RUN cp -a nxgenesis .simrc .nxsimrc startup Scripts AUTHORS COPYRIGHT GPLicense LGPLicense /out/genesis/
 
 # ---------------------------------------------------------------------------
 # AWS CLI version 2, installed after its signature is verified as AWS documents
 # (https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html)
 # ---------------------------------------------------------------------------
-FROM ${UBUNTU} AS awscli
+FROM base AS awscli
+
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
 # The fingerprint of the AWS CLI Team key, as published by AWS. The key expires
 # on 2027-07-01; replace aws-cli-public-key.asc with the new key from the page
@@ -76,27 +80,28 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 COPY aws-cli-public-key.asc /tmp/aws-cli-public-key.asc
+WORKDIR /tmp
 RUN set -e; \
     case "$(uname -m)" in \
         x86_64) arch=x86_64 ;; \
         aarch64) arch=aarch64 ;; \
         *) echo "no AWS CLI build for $(uname -m)" >&2; exit 1 ;; \
     esac; \
-    cd /tmp; \
     curl -fsSL -o awscliv2.zip "https://awscli.amazonaws.com/awscli-exe-linux-${arch}.zip"; \
     curl -fsSL -o awscliv2.sig "https://awscli.amazonaws.com/awscli-exe-linux-${arch}.zip.sig"; \
     export GNUPGHOME=/tmp/gnupg; mkdir -m 700 "$GNUPGHOME"; \
     gpg --batch --import aws-cli-public-key.asc; \
-    gpg --batch --with-colons --fingerprint | grep -q "^fpr:::::::::${AWS_CLI_KEY_FINGERPRINT}:"; \
+    gpg --batch --with-colons --fingerprint > fingerprints.txt; \
+    grep -q "^fpr:::::::::${AWS_CLI_KEY_FINGERPRINT}:" fingerprints.txt; \
     gpg --batch --verify awscliv2.sig awscliv2.zip; \
     unzip -q awscliv2.zip; \
     ./aws/install --install-dir /opt/aws-cli --bin-dir /opt/aws-cli/bin; \
-    rm -rf /tmp/aws /tmp/awscliv2.zip /tmp/awscliv2.sig "$GNUPGHOME"
+    rm -rf /tmp/aws /tmp/awscliv2.zip /tmp/awscliv2.sig /tmp/fingerprints.txt "$GNUPGHOME"
 
 # ---------------------------------------------------------------------------
 # The NSP image
 # ---------------------------------------------------------------------------
-FROM ${UBUNTU}
+FROM base
 
 ARG NSP_VERSION=2.0.0-dev
 ARG GENESIS_VERSION=2.6.2
@@ -145,7 +150,9 @@ ENV NSP_GENESIS_DIR=/opt/genesis \
     OMPI_MCA_btl_vader_single_copy_mechanism=none \
     PATH=/usr/local/nsp-server/src/sh:/opt/genesis/genesis:/opt/genesis/pgenesis/bin:/opt/aws-cli/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 
-USER nsp
+# The user nsp, given by number so that a container runtime can check that it
+# is not root.
+USER 1000:1000
 WORKDIR /nsp/work
 VOLUME ["/nsp/data", "/nsp/models"]
 ENTRYPOINT ["bash", "/usr/local/nsp-server/start.sh"]

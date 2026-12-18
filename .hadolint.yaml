@@ -1,0 +1,6 @@
+# hadolint settings for nsp-server/Dockerfile.
+ignored:
+  # Package versions are not pinned: the base image is pinned by digest, and the
+  # Ubuntu archive drops superseded package versions, so exact pins would stop
+  # the image from building once Ubuntu publishes an update.
+  - DL3008

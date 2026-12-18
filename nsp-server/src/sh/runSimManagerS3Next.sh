@@ -26,6 +26,8 @@ if ! nsp_storage_init; then
     exit 1
 fi
 
+# ps rather than pgrep, so that finished (defunct) processes are skipped.
+# shellcheck disable=SC2009
 if ps -fe | grep -v grep | grep -v defunct | grep -q 'runSim\.sh'; then
     writeOutput.sh "$(date) The simulation engine is already running."
     exit 0
