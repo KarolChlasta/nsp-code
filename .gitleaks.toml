@@ -1,0 +1,8 @@
+# gitleaks settings: the default rules, and one value that is public.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Fingerprint of the AWS CLI signing key, published by AWS"
+regexTarget = "line"
+regexes = ['''ARG AWS_CLI_KEY_FINGERPRINT=[0-9A-F]{40}''']

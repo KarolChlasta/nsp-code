@@ -1,0 +1,113 @@
+# Checks every push and pull request: linters and the secret scan, the test
+# suite, and the image built and smoke-tested on amd64 and arm64.
+# Actions are pinned to commit SHAs and tools to image digests; Dependabot
+# proposes updates of the actions.
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: Lint and secret scan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: actionlint (workflows)
+        run: >-
+          docker run --rm -v "$PWD:/repo:ro" -w /repo
+          rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
+          -color
+
+      - name: ShellCheck (shell scripts)
+        run: >-
+          git ls-files -z '*.sh' | xargs -0
+          docker run --rm -v "$PWD:/mnt:ro" -w /mnt
+          koalaman/shellcheck:v0.12.0@sha256:58f379f5dc85dd049c9795f66706745f7cf9c8638f5149f4a5b87c0d42de4149
+
+      - name: hadolint (Dockerfile)
+        run: >-
+          docker run --rm -v "$PWD:/mnt:ro" -w /mnt
+          hadolint/hadolint:v2.16.1@sha256:e34c5043282e5d76212d5aff8e0cf002fb9348d6ccf19bd487b4a4675a16ff6d
+          hadolint nsp-server/Dockerfile
+
+      - name: PSScriptAnalyzer (PowerShell scripts)
+        shell: pwsh
+        run: |
+          $results = Invoke-ScriptAnalyzer -Path scripts/ps1 -Recurse
+          $results | Format-Table -AutoSize | Out-String -Width 200
+          if ($results) { exit 1 }
+
+      - name: gitleaks (secrets in the whole history)
+        run: >-
+          docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD:/repo:ro"
+          ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+          git --config /repo/.gitleaks.toml --log-opts=--all --redact --no-banner /repo
+
+  test:
+    name: Tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true
+          persist-credentials: false
+
+      - name: bats suite (PowerShell tests included)
+        run: tests/run.sh
+
+  image:
+    name: Image (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: nsp-server
+          load: true
+          tags: genesis-sim:ci
+          cache-from: type=gha,scope=image-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=image-${{ matrix.arch }}
+
+      - name: Smoke test (GENESIS and PGENESIS)
+        run: tests/smoke/run.sh genesis-sim:ci
+
+      - name: Image size
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          raw=$(docker image inspect --format '{{.Size}}' genesis-sim:ci)
+          gz=$(docker save genesis-sim:ci | gzip | wc -c)
+          echo "Image ($ARCH): $((raw / 1000000)) MB, $((gz / 1000000)) MB compressed." \
+            | tee -a "$GITHUB_STEP_SUMMARY"

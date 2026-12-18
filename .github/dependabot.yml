@@ -1,0 +1,25 @@
+# Dependabot proposes updates of the GitHub Actions, of the Ubuntu base image
+# digest and of the bats-core submodule.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      github-actions:
+        patterns: ["*"]
+
+  - package-ecosystem: docker
+    directory: /nsp-server
+    schedule:
+      interval: weekly
+    ignore:
+      # A new Ubuntu release is a deliberate change, not a routine update.
+      - dependency-name: ubuntu
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: gitsubmodule
+    directory: /
+    schedule:
+      interval: monthly
