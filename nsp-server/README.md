@@ -76,4 +76,5 @@ In `s3` mode the credentials come from the standard AWS credential chain. The im
 
 `tests/smoke/run.sh [IMAGE]` runs two short simulations in the image, with the models of nsp-model
 at a pinned commit: RetNet40 on GENESIS, and 2neurons on PGENESIS on three processes. It checks
-the results, the exit status of the simulators and the global statistics.
+the results, the exit status of the simulators and the global statistics. CI
+(`.github/workflows/ci.yml`) builds the image and runs this test on every push and pull request.
