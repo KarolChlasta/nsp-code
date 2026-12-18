@@ -1,10 +1,18 @@
 #!/usr/bin/env bash
-# Test stub for the AWS CLI. Supports only "aws s3 cp SOURCE DESTINATION" and
-# maps s3://BUCKET/KEY to the file $NSP_TEST_S3/BUCKET/KEY.
-if [[ $# -ne 4 || $1 != s3 || $2 != cp ]]; then
-    echo "aws stub: unsupported call: $*" >&2
-    exit 2
+# Test stub for the AWS CLI. Keeps "S3" in the directory $NSP_TEST_S3, where
+# s3://BUCKET/KEY is the file $NSP_TEST_S3/BUCKET/KEY. When $NSP_TEST_AWS_CALLS
+# is set, every call is appended to it as one line. Supports:
+#   aws s3 cp SOURCE DESTINATION [--recursive] [--only-show-errors] [--exclude PATTERN]...
+#   aws s3 ls s3://BUCKET/PREFIX/
+if [[ -n ${NSP_TEST_AWS_CALLS:-} ]]; then
+    printf '%s\n' "$*" >> "$NSP_TEST_AWS_CALLS"
 fi
+
+fail() {
+    echo "aws stub: $*" >&2
+    exit 2
+}
+
 to_path() {
     if [[ $1 == s3://* ]]; then
         printf '%s/%s\n' "$NSP_TEST_S3" "${1#s3://}"
@@ -12,14 +20,74 @@ to_path() {
         printf '%s\n' "$1"
     fi
 }
-source=$(to_path "$3")
-destination=$(to_path "$4")
-if [[ ! -f $source ]]; then
-    echo "download failed: $3 does not exist" >&2
-    exit 1
-fi
-if [[ -d $destination ]]; then
-    destination="$destination/${source##*/}"
-fi
-mkdir -p "$(dirname "$destination")"
-cp "$source" "$destination"
+
+[[ $1 == s3 ]] || fail "unsupported call: $*"
+command=$2
+shift 2
+recursive=0
+excludes=()
+paths=()
+while (( $# > 0 )); do
+    case $1 in
+        --recursive) recursive=1 ;;
+        --only-show-errors) ;;
+        --exclude) excludes+=("$2"); shift ;;
+        --*) fail "unsupported option $1" ;;
+        *) paths+=("$1") ;;
+    esac
+    shift
+done
+
+excluded() {
+    local pattern
+    for pattern in "${excludes[@]}"; do
+        # shellcheck disable=SC2053
+        if [[ ${1##*/} == $pattern || $1 == $pattern ]]; then
+            return 0
+        fi
+    done
+    return 1
+}
+
+case $command in
+    ls)
+        (( ${#paths[@]} == 1 )) || fail "ls takes one path"
+        dir=$(to_path "${paths[0]}")
+        [[ -d $dir ]] || exit 1
+        for entry in "$dir"/*; do
+            [[ -e $entry ]] || continue
+            if [[ -d $entry ]]; then
+                printf '                           PRE %s/\n' "${entry##*/}"
+            else
+                printf '2026-12-18 12:00:00 %10d %s\n' "$(wc -c < "$entry")" "${entry##*/}"
+            fi
+        done
+        ;;
+    cp)
+        (( ${#paths[@]} == 2 )) || fail "cp takes a source and a destination"
+        source=$(to_path "${paths[0]}")
+        destination=$(to_path "${paths[1]}")
+        if (( recursive )); then
+            [[ -d $source ]] || exit 0
+            while IFS= read -r -d '' file; do
+                relative=${file#"${source%/}"/}
+                excluded "$relative" && continue
+                mkdir -p "$(dirname "${destination%/}/$relative")"
+                cp "$file" "${destination%/}/$relative"
+            done < <(find "$source" -type f -print0)
+        else
+            if [[ ! -f $source ]]; then
+                echo "download failed: ${paths[0]} does not exist" >&2
+                exit 1
+            fi
+            if [[ -d $destination || $destination == */ ]]; then
+                destination="${destination%/}/${source##*/}"
+            fi
+            mkdir -p "$(dirname "$destination")"
+            cp "$source" "$destination"
+        fi
+        ;;
+    *)
+        fail "unsupported command s3 $command"
+        ;;
+esac
